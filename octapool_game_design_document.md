@@ -28,6 +28,7 @@
 3. **Indirect-Hit Rule:** You **cannot** directly pot the ball you shoot. A legal pot only counts if the target ball was struck **indirectly** (hit by the striker ball or part of a chain reaction).
 4. **Wall-First Shots Are Legal:** The striker ball may bounce off one or more wooden walls *before* making contact with a target ball (cushion caroms / kick shots).
 5. **Illegal Pot:** If the striker ball enters a pocket directly—either straight in or after bouncing off walls without hitting another ball first—it counts as an illegal pot and triggers the wrong-net penalty (`−⌈M/2⌉`).
+6. **Striker Rebound Pot:** If the striker ball first makes contact with at least one other ball and *then* drops into a net (e.g., it caroms off a target ball into a pocket), it is **not** an illegal pot. It is scored normally like any other ball: **+N / + Net #** if it enters a matching net, or the wrong-net penalty **−⌈M/2⌉** if it enters a non-matching net.
 
 ### Final Ball Exception (1 Ball Remaining)
 * This is the **only** exception to the indirect-hit rule.
@@ -51,6 +52,7 @@
 | **Wrong Net (O)** | Ball `O` enters Even Net `M` | **− ⌈ M / 2 ⌉** | Ball O in Net 4 → −⌈2.0⌉ = **−2** |
 | **Wrong Net (E)** | Ball `E` enters Odd Net `M` | **− ⌈ M / 2 ⌉** | Ball E in Net 7 → −⌈3.5⌉ = **−4** |
 | **Illegal Pot (Direct Striker / No Wall on Last Ball)** | Shot ball enters Net `M` illegally | **− ⌈ M / 2 ⌉** | Treated as a wrong-net foul |
+| **Striker Rebound Pot** | Shot ball hits another ball first, then enters Net `M` | Scored normally (valid **+** or wrong-net **−⌈M/2⌉**) | Ball 4 shot, caroms off Ball 2 into Net 4 → **+4** |
 
 * **Score Floor:** Score is clamped at **`0`** minimum (`score = Math.max(0, score + delta)`). No negative scores.
 * **Theoretical Maximum Score:** `1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 7 (O) + 8 (E) = 51` points.

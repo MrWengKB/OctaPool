@@ -1,0 +1,118 @@
+# OctaPool — Work Process & Technical Notes
+
+How the game was built from the [GDD](octapool_game_design_document.md), with the implementation details, tuned values and deployment steps.
+
+## 1. Stack & Files
+No framework, no build step, no dependencies. Static files served by Caddy.
+
+| File | Purpose |
+| :--- | :--- |
+| `index.html` | Page shell: top/bottom HUD containers, canvas stage, overlay panels (menu, two-player mode select, personal bests, how to play, game over). |
+| `style.css` | Walnut/brass theme, HUD layout (with a `.flip` class for the rotated Face-to-Face HUD), overlay panels, responsive tweaks under 520 px. |
+| `game.js` | The whole game in one IIFE: geometry, physics, rules/scoring, rendering, input, audio, HUD, persistence. |
+
+## 2. Coordinate System & Geometry
+- Logical units are centred on the table at `(0,0)`. The playing octagon's circumradius is `R = 400`, so the apothem is `R·cos 22.5° ≈ 369.6`.
+- The view scales to fit: `scale = min(stageW, stageH) / (2 × 445)`. Canvas pixels are multiplied by `devicePixelRatio` (capped at 2.5) for sharp rendering.
+- The vertices sit at angles `−112.5° + 45°·k`, which gives a flat top edge. **Pocket `k+1` sits on vertex `k`**, numbered clockwise starting at the top-left.
+- **Walls** are the 8 edges, shortened by `POCKET_GAP = 1.8 r` at each end. The gap between two shortened walls forms the pocket mouth (about 3.3 r wide, forgiving). Collision is circle-vs-segment with closest-point clamping, so wall ends behave as round **jaw** points and produce natural rebounds around the 135° corners.
+- **Pocket capture:** a ball is potted when its centre comes within `CAPTURE_R = 1.5 r` of the vertex. Geometry check: any ball centre that can pass through the mouth lies within about 0.95 r of the vertex, so it is always captured.
+- **Escape safety net:** if numerical error ever pushes a ball centre beyond `apothem + 1.6 r` along any edge normal, it is potted into the nearest pocket.
+- Ball radius `r = 15`. Rail thickness is 60, which leaves room for the pocket number badges.
+
+## 3. Physics
+Custom 2D solver with all balls treated as equal mass and zero gravity.
+
+| Parameter | Value | GDD target |
+| :--- | :--- | :--- |
+| Fixed timestep | `1/480 s` (8 sub-steps per 60 Hz frame, accumulator-driven, max 40 steps/frame) | 4–8 sub-steps |
+| Wall restitution | `0.91` | 0.88–0.94 |
+| Ball-ball restitution | `0.96` | 0.94–0.97 |
+| Linear damping | `0.42 /s` (multiplicative) | very low |
+| Rolling friction | `18 u/s²` constant | — |
+| Final-roll friction | extra `60 u/s²` below `28 u/s` | gentle settle |
+| Stop threshold | `3.5 u/s` → velocity zeroed | low |
+| Max shot speed | `1400 u/s` | — |
+
+Order of each step: integrate positions → ball-ball collisions → wall collisions → friction → pocket/escape checks.
+
+- **Ball-ball collisions:** the overlap is split evenly between the two balls. If they are approaching (`rv < 0`), an impulse `j = −(1+e)·rv/2` is applied along the contact normal.
+- **Wall collisions:** the ball is pushed out along the normal, and the normal velocity is reflected with the wall restitution value.
+- **Tunnelling:** at max speed a ball moves about 2.9 units per step, well under `r`, so balls can't tunnel through walls or each other.
+- **Glide distance:** a full-power shot travels about 3000 units before stopping (several banks); medium power travels about 1300.
+
+## 4. Rules Engine
+Each shot creates a record:
+```js
+{ striker, startCount, hitBall, wallHits, legalPots, penalties, player }
+```
+- `hitBall` is set when the striker touches any other ball.
+- `wallHits` counts the striker's wall contacts (impact speed > 2).
+- **Non-striker balls** can only move because something hit them, so any non-striker that drops satisfies the indirect-hit rule automatically.
+- **Striker potted:**
+  - With `startCount ≥ 2` and `!hitBall`, it's an illegal **"Direct pot"**.
+  - With `startCount == 1` and `wallHits < 1`, it's an illegal **"No wall bounce"**.
+  - Otherwise it's scored normally. This includes the **striker rebound** case (hit a ball first, then dropped), as documented in GDD §3.6.
+- **Scoring happens at the moment a ball is potted:** the delta is applied with `max(0, score + delta)` and a floater is shown over the pocket. Each pot updates either `legalPots` or `penalties` for both the shot and the player.
+- **Turn resolution:** this runs once every ball has stopped and every pocket-drop animation (0.28 s) has finished.
+  - In two-player modes, the turn is kept only if `legalPots > 0 && penalties === 0`; otherwise it switches.
+  - A toast appears when one ball is left, reminding the player about the wall-bounce rule.
+- **Timer:** starts on the first shot release (`performance.now()`) and stops the moment the 10th ball is potted.
+
+## 5. Rendering
+- **Static table cache:** an offscreen canvas holds the table and is rebuilt only when the canvas size or game mode changes. It contains:
+  - procedural wood grain (seeded LCG, sine-wave grain lines and broad bands), with grain on each rail rotated to run along that rail;
+  - bevel gradients, mitre joints and inlaid diamond markers on the rails;
+  - lacquer highlights and a vignette on the playing surface;
+  - a two-tone cushion lip;
+  - pocket holes with a net crosshatch;
+  - pocket number badges in the matching ball colour, with a crimson ring for odd nets and a teal ring for even nets (matching the O/E stripes).
+- **Balls** (drawn every frame):
+  - soft radial contact shadow, base colour, white number disc;
+  - a coloured band on the O and E balls;
+  - edge darkening and a specular highlight.
+  - Potted balls shrink and fade toward the pocket centre over 0.28 s.
+- **Aim overlay:**
+  - The prediction is a ray-march in 2-unit steps up to 1200 units, testing balls (2r), pockets (`CAPTURE_R`) and walls (r).
+  - Ball hit: a ghost ball plus the target's direction line.
+  - Wall hit: the reflected direction.
+  - Pocket hit: a red **FOUL** ring.
+  - A power ring around the striker shifts from green to red as power rises. Power is `min(drag, 180) / 180`, and speed is `1400 × power^1.15` for finer control at low power. Drags under 14 units cancel the shot.
+- **Face-to-Face mode:**
+  - Pocket badges rotate so their "up" points toward the table centre, so each player reads the numbers on their side.
+  - Ball labels, floaters and toasts rotate 180° when it's Player 2's turn or Player 2 scored.
+  - The top HUD uses `transform: rotate(180deg)`.
+
+## 6. Input, Audio, Persistence
+- **Input:**
+  - Pointer Events with pointer capture, so mouse and touch share one code path.
+  - Pressing selects the nearest ball within 2.3 r, which is touch-friendly.
+  - `touch-action: none` on the canvas.
+  - Escape cancels aiming.
+- **Audio:** WebAudio synthesis, so there are no audio files.
+  - Ball clicks, wall thuds, pocket drop, plus a good-pot chime or a foul buzz.
+  - Volume scales with impact speed, and each sound type is throttled to one per 30 ms.
+  - The AudioContext is unlocked on the first pointer or click.
+  - The mute setting is stored in `localStorage['octapool.muted']`.
+- **Personal bests:**
+  - Stored in `localStorage['octapool.bests.v1']` as `{id, score, time, shots, date}`.
+  - Sorted by score (descending), then time (ascending); only the top 10 are kept.
+  - The new run is highlighted on the game-over screen.
+
+## 7. Testing
+- `node --check game.js` for syntax.
+- Headless Chrome (`--headless=new --virtual-time-budget`) with a scratch harness that starts Single Player, dispatches pointer events to fire a shot, then screenshots the canvas and reads the HUD text to confirm the shot registered. Virtual time throttles `requestAnimationFrame`, so physics speed can't be judged headlessly; feel and tuning need a real browser.
+
+## 8. Deployment
+Repo `~/GitHub-repos/OctaPool` → server folder `/var/www/mrwengkb/octapool/` → https://octapool.mrwengkb.com
+
+1. `git add -A && git commit`
+2. `rsync -avz --delete --chmod=D755,F644 --exclude='.git' ./ ubuntu@52.63.59.207:/var/www/mrwengkb/octapool/`
+3. Only if the rsync succeeds: `git push origin main`
+4. Verify: `curl -sI https://octapool.mrwengkb.com | head -n 1` should return `HTTP/2 200`.
+
+The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrwengkb/octapool`, `file_server`). The DNS is covered by the existing `*.mrwengkb.com` wildcard.
+
+## 9. Changelog
+- **v1.0:** first build from the GDD. Octagon table, cue-less physics, full scoring and foul rules, Single Player with personal bests, Pass-and-Play and Face-to-Face two-player modes.
+- **v1.0.1:** clarified the striker-rebound rule in the GDD (§3.6 and the scoring table). Rewrote the README as a game introduction with features and rules. Added this document.
