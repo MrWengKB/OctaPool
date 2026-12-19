@@ -1,10 +1,10 @@
 // OctaPool — Service Worker for offline PWA play
-const CACHE = 'octapool-v1.5';
+const CACHE = 'octapool-v1.6';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './favicon.svg',
+  './icons/favicon.png',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
