@@ -2,10 +2,10 @@
 
 export const DEG = Math.PI / 180;
 export const R = 400;                       // playing surface circumradius (logical units)
-export const BALL_R = 26;
+export const BALL_R = 30;
 export const RAIL = 84;                     // rail thickness
-export const POCKET_GAP = BALL_R * 1.62;    // wall truncation from vertex => pocket mouth
-export const CAPTURE_R = BALL_R * 1.44;     // pocket capture radius
+export const POCKET_GAP = BALL_R * 1.4;     // wall truncation from vertex => pocket mouth
+export const CAPTURE_R = BALL_R * 1.2;      // pocket capture radius
 export const WALL_E = 0.91;                 // polished wood rail restitution
 export const BALL_E = 0.96;                 // ball-ball restitution
 export const LIN_DAMP = 0.42;               // very low linear damping (1/s)

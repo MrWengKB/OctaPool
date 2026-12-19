@@ -24,10 +24,10 @@ No framework, no build step, no dependencies. Static files served by Caddy.
 - Logical units are centred on the table at `(0,0)`. The playing octagon's circumradius is `R = 400`, so the apothem is `R·cos 22.5° ≈ 369.6`.
 - The view scales to fit: `scale = min(stageW, stageH) / (2 × 508)`. Canvas pixels are multiplied by `devicePixelRatio` (capped at 2.5) for sharp rendering.
 - The vertices sit at angles `−112.5° + 45°·k`, which gives a flat top edge. **Pocket `k+1` sits on vertex `k`**, numbered clockwise starting at the top-left.
-- **Walls** are the 8 edges, shortened by `POCKET_GAP = 1.62 r` at each end. The gap between two shortened walls forms the pocket mouth. Collision is circle-vs-segment with closest-point clamping, so wall ends behave as round **jaw** points and produce natural rebounds around the 135° corners.
-- **Pocket capture:** a ball is potted when its centre comes within `CAPTURE_R = 1.44 r` of the vertex.
+- **Walls** are the 8 edges, shortened by `POCKET_GAP = 1.4 r` at each end. The gap between two shortened walls forms the pocket mouth. Collision is circle-vs-segment with closest-point clamping, so wall ends behave as round **jaw** points and produce natural rebounds around the 135° corners.
+- **Pocket capture:** a ball is potted when its centre comes within `CAPTURE_R = 1.2 r` of the vertex.
 - **Escape safety net:** if numerical error ever pushes a ball centre beyond `apothem + 1.6 r` along any edge normal, it is potted into the nearest pocket.
-- Ball radius `r = 26`. Rail thickness is `84`, which leaves room for the large recessed pocket number medallions (`r = 22`).
+- Ball radius `r = 30`. Rail thickness is `84`, which leaves room for the large recessed pocket number medallions (`r = 22`).
 
 ## 3. Physics
 Custom 2D solver with all balls treated as equal mass and zero gravity.
@@ -152,3 +152,4 @@ The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrweng
 - **v1.4:** pauseable single-player timer (menu overlay + `visibilitychange`), on-demand canvas rendering (`dirty` flag for idle battery savings), exact analytic aim raycast (ball/pocket/capsule-wall), 3-pass collision relaxation for tight clusters, edge-drag assist near viewport boundaries, Service Worker `ignoreSearch: true` offline matching (navigate-only index fallback), Node unit test suite (`tests/rules.test.mjs`), and updated `work-process.md` constants.
 - **v1.5:** rule rebalance — direct striker pots into matching nets are now legal and score `+⌈N/2⌉` (half, rounded up); indirect pots (and striker rebounds) score full `+N`; mismatched net is now the only illegal pot (removed final-ball wall-bounce restriction); added `N`-combo streak bonus (`+(N−1)`), combo HUD/game-over display, green `DIRECT +N` aim preview, and max score `96`.
 - **v1.5.1:** added no-contact penalty — if the striker stops without touching any other ball, wall, or net, deduct `⌈N/2⌉` (or `4` for `O`/`E`), increment penalties, and show a red `"No contact"` floater.
+- **v1.5.2:** increased `BALL_R` (`26 → 30`), tightened `POCKET_GAP` (`1.62 r → 1.4 r`), and `CAPTURE_R` (`1.44 r → 1.2 r`).
