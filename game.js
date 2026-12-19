@@ -5,10 +5,10 @@
   // ---------------------------------------------------------------- constants
   const DEG = Math.PI / 180;
   const R = 400;                       // playing surface circumradius (logical units)
-  const BALL_R = 15;
-  const RAIL = 60;                     // rail thickness
-  const POCKET_GAP = BALL_R * 1.8;     // wall truncation from vertex => pocket mouth
-  const CAPTURE_R = BALL_R * 1.5;      // pocket capture radius
+  const BALL_R = 21;
+  const RAIL = 72;                     // rail thickness
+  const POCKET_GAP = BALL_R * 1.72;    // wall truncation from vertex => pocket mouth
+  const CAPTURE_R = BALL_R * 1.48;     // pocket capture radius
   const WALL_E = 0.91;                 // polished wood rail restitution
   const BALL_E = 0.96;                 // ball-ball restitution
   const LIN_DAMP = 0.42;               // very low linear damping (1/s)
@@ -16,19 +16,23 @@
   const SLOW_SPEED = 28, SLOW_DECEL = 60; // gentle final-roll friction
   const STOP_SPEED = 3.5;
   const PHYS_DT = 1 / 480;             // 8 sub-steps per 60 Hz frame
-  const MAX_SPEED = 1400, MAX_DRAG = 180, MIN_DRAG = 14;
-  const VIEW_HALF = 445;
+  const MAX_SPEED = 1480, MAX_DRAG = 185, MIN_DRAG = 14;
+  const VIEW_HALF = 494;
   const APOTHEM = R * Math.cos(22.5 * DEG);
   const OUTER_R = R + RAIL / Math.cos(22.5 * DEG);
   const FALL_TIME = 0.28;
 
   const BALL_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 'O', 'E'];
   const BALL_COLOR = {
-    1: '#f5c518', 2: '#1f4fd1', 3: '#d62828', 4: '#6a2c91', 5: '#f77f00',
-    6: '#1b8a3a', 7: '#8a1c1c', 8: '#151515', O: '#f4ecd8', E: '#f4ecd8'
+    1: '#f5c518', 2: '#1f55d6', 3: '#dc2b2b', 4: '#7330a3', 5: '#f78208',
+    6: '#1a943e', 7: '#961e24', 8: '#1c1b1d', O: '#f7f0de', E: '#f7f0de'
   };
-  const STRIPE = { O: '#e0457b', E: '#1fb5c4' };
-  const ODD_RING = '#e0457b', EVEN_RING = '#1fb5c4';
+  const BALL_HI = {
+    1: '#ffe66d', 2: '#5a8cff', 3: '#ff6b63', 4: '#ad6be0', 5: '#ffb65c',
+    6: '#4fd175', 7: '#d44b52', 8: '#4c4b52', O: '#fffdf7', E: '#fffdf7'
+  };
+  const STRIPE = { O: '#e03e74', E: '#15a8b8' };
+  const ODD_RING = '#f0558b', EVEN_RING = '#28cddc';
 
   // ---------------------------------------------------------------- geometry
   const verts = [], outerVerts = [], pockets = [], walls = [], edgeNormals = [];
@@ -63,7 +67,7 @@
     phase: 'menu',       // 'menu' | 'ready' | 'moving' | 'over'
     balls: [], players: [], cur: 0, shots: 0,
     tStart: 0, tEnd: 0, shot: null, aim: null,
-    floaters: [], toasts: [], lastRank: -1,
+    floaters: [], toasts: [], impacts: [], lastRank: -1,
     muted: localStorage.getItem('octapool.muted') === '1',
     respawnPref: localStorage.getItem('octapool.respawn') === '1', // menu toggle (persisted)
     respawn: false                                                 // locked in per game
@@ -157,9 +161,9 @@
     const wild = shuffle(['O', 'E']);
     const balls = [];
     const mk = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, on: true, fall: null });
-    balls.push(mk(wild[0], -BALL_R * 1.02, 0));
-    balls.push(mk(wild[1], BALL_R * 1.02, 0));
-    const ringR = BALL_R * 3.1;
+    balls.push(mk(wild[0], -BALL_R * 1.03, 0));
+    balls.push(mk(wild[1], BALL_R * 1.03, 0));
+    const ringR = BALL_R * 3.18;
     for (let i = 0; i < 8; i++) {
       const a = i * 45 * DEG;
       balls.push(mk(nums[i], Math.cos(a) * ringR, Math.sin(a) * ringR));
@@ -173,7 +177,7 @@
     const np = S.mode === 'single' ? 1 : 2;
     S.players = Array.from({ length: np }, () => ({ score: 0, penalties: 0, legalPots: 0, shots: 0 }));
     S.cur = 0; S.shots = 0; S.tStart = 0; S.tEnd = 0;
-    S.shot = null; S.aim = null; S.floaters = []; S.toasts = []; S.lastRank = -1;
+    S.shot = null; S.aim = null; S.floaters = []; S.toasts = []; S.impacts = []; S.lastRank = -1;
     S.phase = 'ready';
     S.inGame = true;
     S.respawn = S.respawnPref;
@@ -188,11 +192,17 @@
   function onBallHit(a, b, speed) {
     const sh = S.shot;
     if (sh && (a === sh.striker || b === sh.striker)) sh.hitBall = true;
+    if (speed > 90 && S.impacts.length < 24) {
+      S.impacts.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r0: 4, r1: 14 + Math.min(20, speed / 35), color: '255,248,225', t: 0, life: 0.24 });
+    }
     snd('ball', speed / 700);
   }
-  function onWallHit(b, speed) {
+  function onWallHit(b, speed, cx, cy) {
     const sh = S.shot;
     if (sh && b === sh.striker && speed > 2) sh.wallHits++;
+    if (speed > 100 && S.impacts.length < 24) {
+      S.impacts.push({ x: cx, y: cy, r0: 4, r1: 12 + Math.min(18, speed / 40), color: '255,212,140', t: 0, life: 0.26 });
+    }
     snd('wall', speed / 900);
   }
 
@@ -235,7 +245,7 @@
         if (vn < 0) {
           b.vx -= (1 + WALL_E) * vn * nx;
           b.vy -= (1 + WALL_E) * vn * ny;
-          onWallHit(b, -vn);
+          onWallHit(b, -vn, c.x, c.y);
         }
       }
     }
@@ -299,6 +309,7 @@
       color: valid ? '#7dffa0' : '#ff6b6b', t: 0, life: 1.8,
       rot: S.mode === 'face' && who === 1 ? Math.PI : 0
     });
+    S.impacts.push({ x: p.x, y: p.y, r0: POCKET_GAP * 0.7, r1: POCKET_GAP * 1.55, color: valid ? '125,255,160' : '255,107,107', t: 0, life: 0.45 });
     snd('pocket');
     setTimeout(() => snd(valid ? 'good' : 'bad'), 120);
     if (!valid && S.respawn) { b.respawnPending = true; if (note) S.floaters[S.floaters.length - 1].sub = note + ' · respawns'; }
@@ -494,7 +505,13 @@
       return `<span class="mini ${wild ? 'wild' : ''} ${gone ? 'gone' : ''}" style="--c:${BALL_COLOR[id]};${wild ? '--s:' + STRIPE[id] : ''}"><span>${id}</span></span>`;
     }).join('') + '</div>';
   }
-  const btnsHTML = () => `${S.respawn ? '<span class="modetag" title="Respawn Foul Balls is on">↺ Respawn</span>' : ''}<div class="btns"><button data-act="restart" title="Restart">↻</button><button data-act="menu" title="Menu">☰</button><button data-act="mute" title="Sound">${S.muted ? '🔇' : '🔊'}</button></div>`;
+  const SVG = {
+    restart: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    volOn: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    volOff: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>'
+  };
+  const btnsHTML = () => `${S.respawn ? '<span class="modetag" title="Respawn Foul Balls is on">↺ Respawn</span>' : ''}<div class="btns"><button data-act="restart" title="Restart">${SVG.restart}</button><button data-act="menu" title="Menu">${SVG.menu}</button><button data-act="mute" title="Sound">${S.muted ? SVG.volOff : SVG.volOn}</button></div>`;
   function pbox(i, wide) {
     const p = S.players[i], active = S.cur === i && S.phase !== 'over';
     const status = S.phase === 'over' ? 'FINISHED' : active ? (S.phase === 'moving' ? 'SHOOTING…' : 'YOUR TURN') : 'WAITING';
@@ -558,13 +575,13 @@
     g.setTransform(px, 0, 0, px, size / 2, size / 2);
     const rand = rng(8);
 
-    // drop shadow
+    // deep ambient drop shadow under the whole table
     g.save();
-    g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 40 * px; g.shadowOffsetY = 14 * px;
-    octPath(g, outerVerts); g.fillStyle = '#3a1d0c'; g.fill();
+    g.shadowColor = 'rgba(0,0,0,.78)'; g.shadowBlur = 46 * px; g.shadowOffsetY = 16 * px;
+    octPath(g, outerVerts); g.fillStyle = '#2d1508'; g.fill();
     g.restore();
 
-    // rails: wood grain running along each rail + bevel
+    // rails: rich walnut grain running along each rail + sculpted bevel
     for (let k = 0; k < 8; k++) {
       const A = verts[k], B = verts[(k + 1) % 8], OA = outerVerts[k], OB = outerVerts[(k + 1) % 8];
       const n = edgeNormals[k];
@@ -573,89 +590,135 @@
       g.clip();
       g.save();
       g.rotate(n.ang);
-      paintWood(g, -400, -480, 800, 960, '#5e3016', '28,10,3', rand, 160);
+      paintWood(g, -440, -520, 880, 1040, '#5a2c14', '22,8,2', rand, 180);
       g.restore();
       const ix = n.x * APOTHEM, iy = n.y * APOTHEM;
       const grad = g.createLinearGradient(ix, iy, ix + n.x * RAIL, iy + n.y * RAIL);
-      grad.addColorStop(0, 'rgba(255,225,180,.30)');
-      grad.addColorStop(0.18, 'rgba(255,225,180,.06)');
-      grad.addColorStop(0.55, 'rgba(255,225,180,.10)');
-      grad.addColorStop(0.85, 'rgba(0,0,0,.12)');
-      grad.addColorStop(1, 'rgba(0,0,0,.42)');
-      g.fillStyle = grad; g.fill(); g.fillRect(-500, -500, 1000, 1000);
+      grad.addColorStop(0, 'rgba(255,228,185,.34)');
+      grad.addColorStop(0.14, 'rgba(255,220,170,.08)');
+      grad.addColorStop(0.5, 'rgba(255,215,165,.12)');
+      grad.addColorStop(0.84, 'rgba(0,0,0,.16)');
+      grad.addColorStop(1, 'rgba(0,0,0,.52)');
+      g.fillStyle = grad; g.fillRect(-520, -520, 1040, 1040);
       g.restore();
-      // mitre joint
-      g.strokeStyle = 'rgba(20,8,2,.55)'; g.lineWidth = 1.2;
+      // mitre joint seam
+      g.strokeStyle = 'rgba(15,6,1,.65)'; g.lineWidth = 1.4;
       g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(OA.x, OA.y); g.stroke();
-      // inlay diamonds
+      // brass-rimmed mother-of-pearl sight diamonds
       for (const t of [0.3, 0.5, 0.7]) {
         const dx = A.x + (B.x - A.x) * t + n.x * RAIL * 0.5, dy = A.y + (B.y - A.y) * t + n.y * RAIL * 0.5;
         g.save(); g.translate(dx, dy); g.rotate(n.ang);
-        g.beginPath(); g.moveTo(-5, 0); g.lineTo(0, -2.6); g.lineTo(5, 0); g.lineTo(0, 2.6); g.closePath();
-        const dg = g.createLinearGradient(-5, -3, 5, 3);
-        dg.addColorStop(0, '#fff8ea'); dg.addColorStop(1, '#c9b48e');
+        g.beginPath(); g.moveTo(-6, 0); g.lineTo(0, -3.2); g.lineTo(6, 0); g.lineTo(0, 3.2); g.closePath();
+        const dg = g.createLinearGradient(-6, -3, 6, 3);
+        dg.addColorStop(0, '#fffaf0'); dg.addColorStop(0.5, '#e8d4ad'); dg.addColorStop(1, '#b69462');
         g.fillStyle = dg; g.fill();
+        g.strokeStyle = 'rgba(40,18,4,.5)'; g.lineWidth = 0.7; g.stroke();
         g.restore();
       }
     }
-    // outer edge highlight
+    // outer bevel trim
     octPath(g, outerVerts);
-    g.strokeStyle = 'rgba(255,215,160,.25)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(255,218,162,.28)'; g.lineWidth = 2.2; g.stroke();
 
-    // playing surface: warm lacquered wood
+    // playing surface: warm lacquered honey-walnut wood
     g.save();
     octPath(g, verts); g.clip();
-    paintWood(g, -R, -R, 2 * R, 2 * R, '#b9773d', '96,44,12', rand, 300);
-    let rg = g.createRadialGradient(-R * 0.35, -R * 0.45, 10, -R * 0.2, -R * 0.25, R * 1.1);
-    rg.addColorStop(0, 'rgba(255,240,215,.22)');
-    rg.addColorStop(0.5, 'rgba(255,240,215,.05)');
-    rg.addColorStop(1, 'rgba(255,240,215,0)');
+    paintWood(g, -R, -R, 2 * R, 2 * R, '#c07e42', '92,40,10', rand, 320);
+
+    // subtle inlaid marquetry: faint radial pocket lines, inner octagon border, brass center medallion
+    g.strokeStyle = 'rgba(72,32,8,.16)'; g.lineWidth = 1;
+    for (const p of pockets) {
+      g.beginPath(); g.moveTo(p.ux * 78, p.uy * 78); g.lineTo(p.ux * (R - 55), p.uy * (R - 55)); g.stroke();
+    }
+    const innerOct = verts.map(v => ({ x: v.x * 0.78, y: v.y * 0.78 }));
+    octPath(g, innerOct);
+    g.strokeStyle = 'rgba(255,226,170,.16)'; g.lineWidth = 1.5; g.stroke();
+    octPath(g, verts.map(v => ({ x: v.x * 0.79, y: v.y * 0.79 })));
+    g.strokeStyle = 'rgba(60,24,6,.16)'; g.lineWidth = 1; g.stroke();
+
+    // center medallion (frames the opening rack & respawn zone)
+    g.beginPath(); g.arc(0, 0, BALL_R * 3.18, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(255,230,180,.15)'; g.lineWidth = 1.2; g.stroke();
+    g.beginPath(); g.arc(0, 0, BALL_R * 1.15, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(255,230,180,.22)'; g.lineWidth = 1.2; g.stroke();
+    g.beginPath(); g.arc(0, 0, 4.5, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,236,195,.55)'; g.fill();
+    g.strokeStyle = 'rgba(70,30,8,.45)'; g.lineWidth = 1; g.stroke();
+
+    // overhead pool-lamp lacquer sheen + warm depth vignette
+    let rg = g.createRadialGradient(-R * 0.18, -R * 0.24, 15, -R * 0.08, -R * 0.1, R * 1.05);
+    rg.addColorStop(0, 'rgba(255,246,225,.26)');
+    rg.addColorStop(0.45, 'rgba(255,236,205,.07)');
+    rg.addColorStop(1, 'rgba(255,236,205,0)');
     g.fillStyle = rg; g.fillRect(-R, -R, 2 * R, 2 * R);
-    rg = g.createRadialGradient(0, 0, R * 0.6, 0, 0, R);
-    rg.addColorStop(0, 'rgba(40,15,0,0)');
-    rg.addColorStop(1, 'rgba(40,15,0,.32)');
+
+    rg = g.createRadialGradient(0, 0, R * 0.55, 0, 0, R);
+    rg.addColorStop(0, 'rgba(35,12,0,0)');
+    rg.addColorStop(1, 'rgba(35,12,0,.36)');
     g.fillStyle = rg; g.fillRect(-R, -R, 2 * R, 2 * R);
-    // centre spot
-    g.beginPath(); g.arc(0, 0, 3, 0, Math.PI * 2); g.fillStyle = 'rgba(255,240,210,.35)'; g.fill();
+
+    // cast inner shadow from all 8 raised wooden rails onto the playing surface
+    for (let k = 0; k < 8; k++) {
+      const n = edgeNormals[k];
+      const ex = n.x * APOTHEM, ey = n.y * APOTHEM;
+      const sg = g.createLinearGradient(ex, ey, ex - n.x * 26, ey - n.y * 26);
+      sg.addColorStop(0, 'rgba(18,7,2,.46)');
+      sg.addColorStop(0.45, 'rgba(18,7,2,.14)');
+      sg.addColorStop(1, 'rgba(18,7,2,0)');
+      g.fillStyle = sg;
+      g.fillRect(-R, -R, 2 * R, 2 * R);
+    }
     g.restore();
 
-    // cushion lip (rounded jaws come from round line caps)
+    // sculpted wooden cushion lips (rounded jaws from round line caps)
     g.lineCap = 'round';
     for (const w of walls) {
       g.beginPath(); g.moveTo(w.ax, w.ay); g.lineTo(w.bx, w.by);
-      g.strokeStyle = '#2d1406'; g.lineWidth = 7; g.stroke();
-      g.strokeStyle = '#d29a5e'; g.lineWidth = 3.5; g.stroke();
-      g.strokeStyle = 'rgba(255,240,215,.6)'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = '#240f04'; g.lineWidth = 8.5; g.stroke();
+      g.strokeStyle = '#cf9354'; g.lineWidth = 4.2; g.stroke();
+      g.strokeStyle = 'rgba(255,242,216,.68)'; g.lineWidth = 1.2; g.stroke();
     }
 
-    // pockets
+    // pockets with brushed-brass outer collars & larger recessed number medallions
     for (const p of pockets) {
       const pr = POCKET_GAP + 1;
+      // brushed-brass collar arc on the rail side
+      g.save();
+      g.beginPath();
+      g.arc(p.x, p.y, pr + 3.5, p.a - Math.PI * 0.62, p.a + Math.PI * 0.62);
+      const bg = g.createLinearGradient(p.x - p.uy * pr, p.y + p.ux * pr, p.x + p.uy * pr, p.y - p.ux * pr);
+      bg.addColorStop(0, '#7d5324'); bg.addColorStop(0.35, '#f0ce84'); bg.addColorStop(0.65, '#c29245'); bg.addColorStop(1, '#6a4319');
+      g.strokeStyle = bg; g.lineWidth = 5.5; g.lineCap = 'round'; g.stroke();
+      g.restore();
+
+      // deep pocket well + woven net crosshatch
       g.save();
       g.beginPath(); g.arc(p.x, p.y, pr, 0, Math.PI * 2);
-      const hg = g.createRadialGradient(p.x, p.y, 2, p.x, p.y, pr);
-      hg.addColorStop(0, '#000'); hg.addColorStop(0.7, '#0b0502'); hg.addColorStop(1, '#2a1408');
+      const hg = g.createRadialGradient(p.x - p.ux * 4, p.y - p.uy * 4, 2, p.x, p.y, pr);
+      hg.addColorStop(0, '#000'); hg.addColorStop(0.68, '#0b0502'); hg.addColorStop(1, '#2a1408');
       g.fillStyle = hg; g.fill();
       g.clip();
-      g.strokeStyle = 'rgba(220,200,170,.13)'; g.lineWidth = 0.8;
-      for (let i = -pr; i <= pr; i += 5) {
+      g.strokeStyle = 'rgba(235,212,175,.14)'; g.lineWidth = 0.85;
+      for (let i = -pr; i <= pr; i += 6) {
         g.beginPath(); g.moveTo(p.x + i - pr, p.y - pr); g.lineTo(p.x + i + pr, p.y + pr); g.stroke();
         g.beginPath(); g.moveTo(p.x + i + pr, p.y - pr); g.lineTo(p.x + i - pr, p.y + pr); g.stroke();
       }
       g.restore();
       g.beginPath(); g.arc(p.x, p.y, pr, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,.72)'; g.lineWidth = 2.2; g.stroke();
 
-      // number badge on the rail
-      const bx = p.x + p.ux * (POCKET_GAP + 17), by = p.y + p.uy * (POCKET_GAP + 17);
+      // recessed number medallion on the rail corner
+      const bx = p.x + p.ux * (POCKET_GAP + 18), by = p.y + p.uy * (POCKET_GAP + 18);
       g.save();
       g.translate(bx, by);
       if (S.mode === 'face') g.rotate(Math.atan2(-p.uy, -p.ux) - Math.PI / 2 + Math.PI);
-      g.beginPath(); g.arc(0, 0, 12.5, 0, Math.PI * 2);
+      g.beginPath(); g.arc(0, 1.5, 16, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fill();
+      g.beginPath(); g.arc(0, 0, 15.5, 0, Math.PI * 2);
       g.fillStyle = BALL_COLOR[p.n]; g.fill();
-      g.lineWidth = 2.5; g.strokeStyle = p.n % 2 ? ODD_RING : EVEN_RING; g.stroke();
-      g.beginPath(); g.arc(0, 0, 7.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
-      g.fillStyle = '#111'; g.font = 'bold 11px system-ui, sans-serif';
+      g.lineWidth = 3; g.strokeStyle = p.n % 2 ? ODD_RING : EVEN_RING; g.stroke();
+      g.beginPath(); g.arc(0, 0, 9.2, 0, Math.PI * 2); g.fillStyle = '#fffdf7'; g.fill();
+      g.fillStyle = '#111'; g.font = '800 13.5px system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(String(p.n), 0, 0.8);
       g.restore();
@@ -669,33 +732,71 @@
     g.save();
     g.globalAlpha = alpha;
     if (shadow) {
-      const sg = g.createRadialGradient(x + 3, y + 5, r * 0.2, x + 3, y + 5, r * 1.25);
-      sg.addColorStop(0, 'rgba(0,0,0,.45)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = sg; g.beginPath(); g.arc(x + 3, y + 5, r * 1.25, 0, Math.PI * 2); g.fill();
+      // directional shadow cast from overhead table lamp + tight contact AO shadow
+      const ox = 2.5 + x * 0.015, oy = 4.5 + y * 0.015;
+      let sg = g.createRadialGradient(x + ox, y + oy, r * 0.15, x + ox, y + oy, r * 1.28);
+      sg.addColorStop(0, 'rgba(12,5,1,.48)'); sg.addColorStop(0.65, 'rgba(12,5,1,.18)'); sg.addColorStop(1, 'rgba(12,5,1,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(x + ox, y + oy, r * 1.28, 0, Math.PI * 2); g.fill();
+      sg = g.createRadialGradient(x + 0.8, y + 1.4, r * 0.4, x + 0.8, y + 1.4, r * 1.04);
+      sg.addColorStop(0, 'rgba(0,0,0,.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(x + 0.8, y + 1.4, r * 1.04, 0, Math.PI * 2); g.fill();
     }
     g.translate(x, y);
+    // rich 3D spherical base gradient
+    const baseG = g.createRadialGradient(-r * 0.34, -r * 0.36, r * 0.08, 0, 0, r * 1.05);
+    baseG.addColorStop(0, BALL_HI[id]);
+    baseG.addColorStop(0.52, BALL_COLOR[id]);
+    baseG.addColorStop(1, BALL_COLOR[id]);
     g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fillStyle = BALL_COLOR[id]; g.fill();
+    g.fillStyle = baseG; g.fill();
+
     g.save();
     g.clip();
     g.rotate(rot);
     if (typeof id === 'string') {
+      // gold-trimmed jewel band for O and E wildcards
+      const bh = r * 0.56;
       g.fillStyle = STRIPE[id];
-      g.fillRect(-r, -r * 0.55, 2 * r, r * 1.1);
+      g.fillRect(-r, -bh, 2 * r, bh * 2);
+      g.fillStyle = 'rgba(242,206,128,.92)';
+      g.fillRect(-r, -bh - 1.5, 2 * r, 2);
+      g.fillRect(-r, bh - 0.5, 2 * r, 2);
     }
-    g.beginPath(); g.arc(0, 0, r * 0.52, 0, Math.PI * 2); g.fillStyle = '#fffdf6'; g.fill();
-    g.fillStyle = typeof id === 'string' ? STRIPE[id] : '#111';
-    g.font = `800 ${Math.round(r * 0.66)}px system-ui, sans-serif`;
+    // center number medallion
+    g.beginPath(); g.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+    g.fillStyle = '#fffdf7'; g.fill();
+    if (typeof id === 'string') {
+      g.strokeStyle = 'rgba(218,175,88,.85)'; g.lineWidth = 1.4; g.stroke();
+    }
+    g.fillStyle = typeof id === 'string' ? STRIPE[id] : '#141210';
+    g.font = `800 ${Math.round(r * 0.68)}px system-ui, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(String(id), 0, r * 0.05);
     g.restore();
-    // shading + specular
-    let sh = g.createRadialGradient(0, 0, r * 0.45, 0, 0, r);
-    sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.38)');
+
+    // spherical limb darkening
+    let sh = g.createRadialGradient(-r * 0.15, -r * 0.18, r * 0.38, 0, 0, r);
+    sh.addColorStop(0, 'rgba(0,0,0,0)');
+    sh.addColorStop(0.75, 'rgba(0,0,0,.16)');
+    sh.addColorStop(1, 'rgba(0,0,0,.48)');
     g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
-    sh = g.createRadialGradient(-r * 0.38, -r * 0.42, 0, -r * 0.38, -r * 0.42, r * 0.55);
-    sh.addColorStop(0, 'rgba(255,255,255,.85)'); sh.addColorStop(0.3, 'rgba(255,255,255,.3)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+
+    // warm wooden table bounce light on the bottom-right rim
+    sh = g.createRadialGradient(r * 0.42, r * 0.46, 0, r * 0.42, r * 0.46, r * 0.72);
+    sh.addColorStop(0, 'rgba(255,198,132,.26)');
+    sh.addColorStop(1, 'rgba(255,198,132,0)');
     g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+    // layered phenolic-resin specular highlight
+    sh = g.createRadialGradient(-r * 0.36, -r * 0.4, 0, -r * 0.36, -r * 0.4, r * 0.52);
+    sh.addColorStop(0, 'rgba(255,255,255,.92)');
+    sh.addColorStop(0.28, 'rgba(255,255,255,.36)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+    // crisp subtle rim definition
+    g.beginPath(); g.arc(0, 0, r - 0.4, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 0.8; g.stroke();
     g.restore();
   }
 
@@ -725,53 +826,86 @@
     return { dx: dx / len, dy: dy / len, len, power };
   }
 
+  function validPocketFor(id, n) {
+    return typeof id === 'number' ? id === n : id === 'O' ? n % 2 === 1 : n % 2 === 0;
+  }
+
   function drawAim(g) {
     const a = S.aim, v = aimVector();
     if (!a || !v) return;
     const b = a.ball;
-    // slingshot band
+    const hit = v.power > 0 ? predict(b, v.dx, v.dy) : null;
+    // Highlight valid pocket(s): for the target ball if aiming at one, otherwise the striker
+    const focusBall = hit && hit.type === 'ball' ? hit.o : b;
+    const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.008);
     g.save();
-    g.strokeStyle = 'rgba(255,240,210,.25)'; g.lineWidth = 2; g.setLineDash([3, 5]);
-    g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(a.px, a.py); g.stroke();
-    g.setLineDash([]);
-    // selection ring
-    g.beginPath(); g.arc(b.x, b.y, BALL_R + 5, 0, Math.PI * 2);
-    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 3; g.stroke();
+    for (const p of pockets) {
+      if (!validPocketFor(focusBall.id, p.n)) continue;
+      const bx = p.x + p.ux * (POCKET_GAP + 18), by = p.y + p.uy * (POCKET_GAP + 18);
+      const glow = typeof focusBall.id === 'string' ? STRIPE[focusBall.id] : '#f5d27a';
+      g.beginPath(); g.arc(p.x, p.y, POCKET_GAP + 4, 0, Math.PI * 2);
+      g.strokeStyle = glow; g.globalAlpha = 0.25 + 0.35 * pulse; g.lineWidth = 4; g.stroke();
+      g.beginPath(); g.arc(bx, by, 19 + 2.5 * pulse, 0, Math.PI * 2);
+      g.strokeStyle = glow; g.globalAlpha = 0.4 + 0.45 * pulse; g.lineWidth = 2.8; g.stroke();
+    }
+    g.globalAlpha = 1;
+
+    // selection halo
+    g.beginPath(); g.arc(b.x, b.y, BALL_R + 6, 0, Math.PI * 2);
+    g.strokeStyle = 'rgba(255,244,218,.35)'; g.lineWidth = 3; g.stroke();
     if (v.power <= 0) {
-      g.fillStyle = 'rgba(255,240,210,.8)'; g.font = '600 13px system-ui'; g.textAlign = 'center';
-      g.fillText('drag back to aim', b.x, b.y - BALL_R - 14);
+      g.fillStyle = 'rgba(255,244,220,.9)'; g.font = '700 14px system-ui'; g.textAlign = 'center';
+      g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4;
+      g.fillText('drag back to aim', b.x, b.y - BALL_R - 16);
       g.restore(); return;
     }
-    // power ring
-    g.beginPath(); g.arc(b.x, b.y, BALL_R + 5, -Math.PI / 2, -Math.PI / 2 + v.power * Math.PI * 2);
-    g.strokeStyle = `hsl(${120 - 120 * v.power},85%,55%)`; g.lineWidth = 4; g.stroke();
 
-    const hit = predict(b, v.dx, v.dy);
+    const pColor = `hsl(${118 - 118 * v.power},88%,56%)`;
+    // tapered pull-back band + glowing handle
+    const pullLen = Math.min(v.len, MAX_DRAG);
+    const hx = b.x - v.dx * pullLen, hy = b.y - v.dy * pullLen;
+    const bandG = g.createLinearGradient(b.x, b.y, hx, hy);
+    bandG.addColorStop(0, 'rgba(255,245,220,.15)');
+    bandG.addColorStop(1, pColor);
+    g.strokeStyle = bandG; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(b.x - v.dx * (BALL_R + 6), b.y - v.dy * (BALL_R + 6)); g.lineTo(hx, hy); g.stroke();
+    g.beginPath(); g.arc(hx, hy, 5.5, 0, Math.PI * 2);
+    g.fillStyle = pColor; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.stroke();
+
+    // power ring around striker
+    g.beginPath(); g.arc(b.x, b.y, BALL_R + 6, -Math.PI / 2, -Math.PI / 2 + v.power * Math.PI * 2);
+    g.strokeStyle = pColor; g.lineWidth = 4.5; g.lineCap = 'round'; g.stroke();
+
+    // aim trajectory
     const ex = hit ? hit.x : b.x + v.dx * 1200, ey = hit ? hit.y : b.y + v.dy * 1200;
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.setLineDash([7, 6]);
+    g.strokeStyle = 'rgba(255,252,240,.82)'; g.lineWidth = 2.4; g.setLineDash([8, 6]);
     g.beginPath(); g.moveTo(b.x + v.dx * BALL_R, b.y + v.dy * BALL_R); g.lineTo(ex, ey); g.stroke();
     g.setLineDash([]);
     if (hit) {
       if (hit.type === 'pocket') {
-        g.beginPath(); g.arc(hit.p.x, hit.p.y, POCKET_GAP + 3, 0, Math.PI * 2);
-        g.strokeStyle = '#ff5050'; g.lineWidth = 3; g.stroke();
-        g.fillStyle = '#ff6b6b'; g.font = '700 12px system-ui'; g.textAlign = 'center';
-        g.fillText('FOUL', hit.p.x - hit.p.ux * 42, hit.p.y - hit.p.uy * 42 + 4);
+        g.beginPath(); g.arc(hit.p.x, hit.p.y, POCKET_GAP + 4, 0, Math.PI * 2);
+        g.strokeStyle = '#ff5252'; g.lineWidth = 3.5; g.stroke();
+        g.fillStyle = '#ff7070'; g.font = '800 13px system-ui'; g.textAlign = 'center';
+        g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 4;
+        g.fillText('FOUL', hit.p.x - hit.p.ux * 50, hit.p.y - hit.p.uy * 50 + 4);
       } else {
         g.beginPath(); g.arc(hit.x, hit.y, BALL_R, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
-        g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.72)'; g.lineWidth = 1.8; g.stroke();
+        g.beginPath(); g.arc(hit.x, hit.y, 2.5, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
         let rx, ry, ox, oy, L;
         if (hit.type === 'ball') {
           const tx = hit.o.x - hit.x, ty = hit.o.y - hit.y, tl = Math.hypot(tx, ty) || 1;
-          rx = tx / tl; ry = ty / tl; ox = hit.o.x; oy = hit.o.y; L = 40 + 110 * v.power;
-          g.strokeStyle = 'rgba(255,230,140,.85)';
+          rx = tx / tl; ry = ty / tl; ox = hit.o.x; oy = hit.o.y; L = 55 + 125 * v.power;
+          g.strokeStyle = 'rgba(255,232,140,.92)';
         } else {
           const dot = v.dx * hit.nx + v.dy * hit.ny;
-          rx = v.dx - 2 * dot * hit.nx; ry = v.dy - 2 * dot * hit.ny; ox = hit.x; oy = hit.y; L = 40 + 80 * v.power;
-          g.strokeStyle = 'rgba(255,255,255,.45)';
+          rx = v.dx - 2 * dot * hit.nx; ry = v.dy - 2 * dot * hit.ny; ox = hit.x; oy = hit.y; L = 50 + 95 * v.power;
+          g.strokeStyle = 'rgba(255,255,255,.55)';
         }
-        g.lineWidth = 2; g.setLineDash([4, 5]);
+        g.lineWidth = 2.4; g.setLineDash([5, 5]);
         g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + rx * L, oy + ry * L); g.stroke();
         g.setLineDash([]);
       }
@@ -791,6 +925,18 @@
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * cx, dpr * cy);
 
     const rot = labelRot();
+    // impact ripples (under balls)
+    for (const im of S.impacts) {
+      const k = im.t / im.life;
+      const r = im.r0 + (im.r1 - im.r0) * (1 - (1 - k) * (1 - k));
+      ctx.save();
+      ctx.beginPath(); ctx.arc(im.x, im.y, r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${im.color},${0.65 * (1 - k)})`;
+      ctx.lineWidth = 2.6 * (1 - k * 0.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // falling balls (under the rest)
     for (const b of S.balls) {
       if (!b.fall || b.fall.t >= FALL_TIME) continue;
@@ -818,7 +964,7 @@
       ctx.rotate(rot);
       ctx.fillStyle = 'rgba(255,245,225,.85)'; ctx.font = '600 17px system-ui'; ctx.textAlign = 'center';
       ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6;
-      ctx.fillText('Press any ball, drag back, release to shoot', 0, 150);
+      ctx.fillText('Press any ball, drag back, release to shoot', 0, 178);
       ctx.restore();
     }
 
@@ -883,6 +1029,8 @@
     S.floaters = S.floaters.filter(f => f.t < f.life);
     for (const t of S.toasts) t.t += dt;
     S.toasts = S.toasts.filter(t => t.t < t.life);
+    for (const im of S.impacts) im.t += dt;
+    S.impacts = S.impacts.filter(im => im.t < im.life);
     draw();
     if (S.mode === 'single' && S.tStart) {
       const el = document.getElementById('hTime');
