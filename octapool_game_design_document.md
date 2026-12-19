@@ -69,6 +69,21 @@
      * Netted balls stay off the table.
 3. **Game End:** The match ends once all **10 balls** have been netted (either legally or via penalty). There is no dead-end state at 1 ball remaining thanks to the mandatory wall-bounce rule.
 
+### Optional Toggle: "Respawn Foul Balls"
+For players who want every single ball available to be pocketed properly.
+* **Setting:** An ON/OFF toggle on the main menu (default **OFF**), remembered in the browser. It applies to all modes (Single Player and both Two-Player layouts). It is locked in when a game starts; changing it mid-game takes effect from the next game.
+* **Foul Ball:** Any ball whose pot incurred a penalty: a wrong-net pot, an illegal direct striker pot, or a final ball potted without a wall bounce.
+* **Penalty Still Applies:** The `−⌈M/2⌉` deduction (and, in Two-Player, the turn switch) happens exactly as in standard rules.
+* **Respawn Timing:** Foul balls stay off the table until the turn resolves (all balls at rest). They then reappear together, with a short fade-in.
+* **Respawn Placement:**
+  * **1 foul ball:** placed on the **centre** of the table.
+  * **2 foul balls:** placed on **both sides of the centre**, side by side horizontally.
+  * **3+ foul balls:** placed evenly in a **circle around the centre**, with the radius sized so the balls don't overlap.
+  * **Occupied spot:** resting balls on the table are never moved. For **1** foul ball, if the centre is occupied it goes to the **nearest free spot** to the centre. For **2+** foul balls, the formation first tries rotating slightly or expanding its radius around the centre so the symmetric pair or circle clears any resting balls inside or on the ring; if the middle is too crowded for a clean ring, each ball falls back to the **nearest free spot** to its target.
+* **Game End (Toggle ON):** The game ends only when **all 10 balls have been potted legally**. Fouled balls keep returning, so the maximum of **51** is always reachable.
+* **Final Ball (Toggle ON):** If the last ball on the table is fouled, it respawns at the centre and stays the final ball, so the wall-bounce rule still applies.
+* **Leaderboards:** Single Player personal bests are kept **separately** for Standard and Respawn runs, so the two rule sets aren't mixed in one ranking.
+
 ---
 
 ## 6. Physics & Visual Spec (For Implementation)

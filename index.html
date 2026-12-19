@@ -23,6 +23,10 @@
     <button class="primary" id="resumeBtn" data-act="resume" style="display:none">Resume Game</button>
     <button class="big" data-act="single">Single Player<small>Time &amp; score attack</small></button>
     <button class="big" data-act="twop">Two Players<small>Local competitive</small></button>
+    <button class="toggle" id="respawnToggle" data-act="respawn">
+      <span class="tlabel">↺ Respawn Foul Balls<small>Fouled balls return to the centre so every ball can be potted properly</small></span>
+      <span class="switch"><span class="state">OFF</span></span>
+    </button>
     <div class="row">
       <button data-act="bests">Personal Bests</button>
       <button data-act="rules">How to Play</button>
@@ -53,6 +57,7 @@
       <p><b>Nets.</b> Ball <b>N</b> into net <b>N</b> scores <b>+N</b>. <b class="o">O</b> scores the net number in any odd net, <b class="e">E</b> in any even net.</p>
       <p><b>Penalties: −⌈M/2⌉</b> for a ball in the wrong net <b>M</b>, or if the shot ball drops in directly.</p>
       <p><b>Final ball:</b> may be shot directly, but must bounce off at least one wall before dropping.</p>
+      <p><b>Optional: ↺ Respawn Foul Balls.</b> Turn it on from the menu. A ball that fouls still costs the penalty, but it returns to the table once all balls stop: one goes to the centre, two go either side of the centre, and three or more form a circle around it. The game ends only when every ball has been potted properly.</p>
       <p><b>Max score 51.</b> Single player is timed from your first shot. In two-player, you keep shooting while you pot legally with no penalty.</p>
     </div>
     <button data-act="back">Back</button>

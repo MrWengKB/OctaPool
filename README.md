@@ -16,6 +16,7 @@ There is no cue ball. You shoot **any** ball on the table into the others, using
 - **Two Players (local):**
   - **Pass-and-Play:** both players share one view and pass the device.
   - **Face-to-Face:** lay a tablet flat between you. Player 2's HUD is flipped to the top edge, and the net numbers face each player.
+- **Optional ↺ Respawn Foul Balls toggle:** fouled balls return to the table, so every ball can be potted properly.
 - Sound effects with a mute toggle. Works with mouse and touch on desktop, tablet and phone.
 
 ## Rules
@@ -39,6 +40,13 @@ There is no cue ball. You shoot **any** ball on the table into the others, using
 - The score never goes below **0**.
 - The maximum score is **51** (1+2+…+8, plus 7 for O and 8 for E).
 - The game ends when all 10 balls are netted.
+
+### Optional: ↺ Respawn Foul Balls
+Turn this on from the main menu (it's off by default).
+- A fouled ball still costs the penalty and still ends a two-player turn, but it returns to the table once all balls stop.
+- **1** foul ball goes to the **centre**. **2** go **either side of the centre**. **3 or more** form a **circle around the centre**. If a spot is taken, the ball goes to the nearest free spot.
+- The game ends only when **all 10 balls are potted legally**.
+- Single Player keeps a separate leaderboard for Respawn runs.
 
 ### Single Player
 The timer starts on your first shot and stops when the last ball drops. Runs are ranked by **higher score**, then **faster time**.

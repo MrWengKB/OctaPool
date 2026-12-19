@@ -64,9 +64,13 @@
     balls: [], players: [], cur: 0, shots: 0,
     tStart: 0, tEnd: 0, shot: null, aim: null,
     floaters: [], toasts: [], lastRank: -1,
-    muted: localStorage.getItem('octapool.muted') === '1'
+    muted: localStorage.getItem('octapool.muted') === '1',
+    respawnPref: localStorage.getItem('octapool.respawn') === '1', // menu toggle (persisted)
+    respawn: false                                                 // locked in per game
   };
   const BESTS_KEY = 'octapool.bests.v1';
+  const BESTS_KEY_RESPAWN = 'octapool.bests.respawn.v1';
+  const bestsKey = respawn => (respawn ? BESTS_KEY_RESPAWN : BESTS_KEY);
 
   // ---------------------------------------------------------------- DOM / canvas
   const canvas = document.getElementById('c');
@@ -172,6 +176,7 @@
     S.shot = null; S.aim = null; S.floaters = []; S.toasts = []; S.lastRank = -1;
     S.phase = 'ready';
     S.inGame = true;
+    S.respawn = S.respawnPref;
     tableCacheKey = '';
     hideOverlay();
     renderHUD();
@@ -296,7 +301,8 @@
     });
     snd('pocket');
     setTimeout(() => snd(valid ? 'good' : 'bad'), 120);
-    if (remaining() === 0 && !S.tEnd) S.tEnd = performance.now();
+    if (!valid && S.respawn) { b.respawnPending = true; if (note) S.floaters[S.floaters.length - 1].sub = note + ' · respawns'; }
+    if (remaining() === 0 && !pendingRespawns() && !S.tEnd) S.tEnd = performance.now();
     renderHUD();
   }
 
@@ -312,10 +318,79 @@
     renderHUD();
   }
 
+  // ---- optional rule: Respawn Foul Balls ----
+  const pendingRespawns = () => S.balls.some(b => b.respawnPending);
+  function spotFree(x, y) {
+    if (Math.hypot(x, y) > APOTHEM - BALL_R * 2) return false;
+    const m2 = (2 * BALL_R + 2) ** 2;
+    return S.balls.every(o => !o.on || (o.x - x) ** 2 + (o.y - y) ** 2 >= m2);
+  }
+  function nearestFreeSpot(x, y) {
+    if (spotFree(x, y)) return { x, y };
+    for (let rad = 3; rad < APOTHEM; rad += 3) {
+      const n = Math.max(24, Math.round(rad / 2));
+      const a0 = Math.atan2(y, x);
+      for (let k = 0; k < n; k++) {
+        const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (2 * Math.PI / n);
+        const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+        if (spotFree(px, py)) return { x: px, y: py };
+      }
+    }
+    return { x, y };
+  }
+  function findRingFormation(n, baseR) {
+    // Try keeping the whole symmetric pair / circle intact around (0, 0),
+    // rotating slightly or expanding radius to clear any resting balls near centre.
+    const step = (2 * Math.PI) / n;
+    const baseAng = n === 2 ? Math.PI : -Math.PI / 2;
+    const rotSteps = [0, 1, -1, 2, -2, 3, -3, 4];
+    const maxR = Math.min(baseR + BALL_R * 5, APOTHEM - BALL_R * 2);
+    for (let rad = baseR; rad <= maxR; rad += 4) {
+      for (const rs of rotSteps) {
+        const a0 = baseAng + (rs * step) / 8;
+        const pts = [];
+        let ok = true;
+        for (let i = 0; i < n; i++) {
+          const a = a0 + i * step;
+          const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+          if (!spotFree(px, py)) { ok = false; break; }
+          pts.push({ x: px, y: py });
+        }
+        if (ok) return pts;
+      }
+    }
+    return null;
+  }
+  function respawnFouls() {
+    const list = S.balls.filter(b => b.respawnPending);
+    const n = list.length;
+    if (!n) return;
+    // formation: 1 = centre, 2 = either side of centre, 3+ = circle around centre
+    const gap = BALL_R * 1.15;
+    const ringR = n <= 2 ? gap : gap / Math.sin(Math.PI / n);
+    const ringPts = n >= 2 ? findRingFormation(n, ringR) : null;
+    list.forEach((b, i) => {
+      let p;
+      if (ringPts) {
+        p = ringPts[i];
+      } else {
+        let tx = 0, ty = 0;
+        if (n === 2) tx = i === 0 ? -gap : gap;
+        else if (n > 2) { const a = -Math.PI / 2 + i * 2 * Math.PI / n; tx = Math.cos(a) * ringR; ty = Math.sin(a) * ringR; }
+        p = nearestFreeSpot(tx, ty);
+      }
+      b.x = p.x; b.y = p.y; b.vx = b.vy = 0;
+      b.on = true; b.fall = null; b.respawnPending = false; b.spawnT = 0;
+    });
+    snd('shot', 0.4);
+    toast(n === 1 ? 'Foul ball respawned at centre' : `${n} foul balls respawned`, S.cur, 1.6, 40);
+  }
+
   function resolveTurn() {
     const sh = S.shot;
     S.shot = null;
     S.phase = 'ready';
+    if (S.respawn) respawnFouls();
     if (remaining() === 0) { endGame(); return; }
     if (S.mode !== 'single' && sh) {
       if (sh.legalPots > 0 && sh.penalties === 0) toast('Clean pot — shoot again!', S.cur);
@@ -332,19 +407,19 @@
   }
 
   // ---------------------------------------------------------------- bests
-  function loadBests() {
-    try { return JSON.parse(localStorage.getItem(BESTS_KEY)) || []; } catch (e) { return []; }
+  function loadBests(respawn) {
+    try { return JSON.parse(localStorage.getItem(bestsKey(respawn))) || []; } catch (e) { return []; }
   }
-  function saveBest(entry) {
-    const list = loadBests();
+  function saveBest(entry, respawn) {
+    const list = loadBests(respawn);
     list.push(entry);
     list.sort((a, b) => b.score - a.score || a.time - b.time);
     const top = list.slice(0, 10);
-    localStorage.setItem(BESTS_KEY, JSON.stringify(top));
+    localStorage.setItem(bestsKey(respawn), JSON.stringify(top));
     return top.indexOf(entry) === -1 ? -1 : top.findIndex(e => e.id === entry.id);
   }
-  function bestsTable(highlightId) {
-    const list = loadBests();
+  function bestsTable(highlightId, respawn) {
+    const list = loadBests(respawn);
     if (!list.length) return '<p class="empty">No runs yet. Pot all 10 balls to set a record!</p>';
     return '<table class="bests"><tr><th>#</th><th>Score</th><th>Time</th><th>Shots</th><th>Date</th></tr>' +
       list.map((e, i) => `<tr class="${e.id === highlightId ? 'new' : ''}"><td>${i + 1}</td><td>${e.score}</td><td>${fmtTime(e.time)}</td><td>${e.shots}</td><td>${new Date(e.date).toLocaleDateString()}</td></tr>`).join('') +
@@ -352,6 +427,17 @@
   }
 
   // ---------------------------------------------------------------- overlay
+  function renderBestsPanel() {
+    document.getElementById('bestsBody').innerHTML =
+      '<h3 class="lbhead">Standard</h3>' + bestsTable(null, false) +
+      '<h3 class="lbhead">Respawn Foul Balls</h3>' + bestsTable(null, true);
+  }
+  function renderRespawnToggle() {
+    const t = document.getElementById('respawnToggle');
+    if (!t) return;
+    t.classList.toggle('on', S.respawnPref);
+    t.querySelector('.state').textContent = S.respawnPref ? 'ON' : 'OFF';
+  }
   function showPanel(id) {
     overlay.classList.remove('hidden');
     const rb = document.getElementById('resumeBtn');
@@ -367,7 +453,7 @@
       const p = S.players[0];
       const time = (S.tEnd || performance.now()) - S.tStart;
       const entry = { id: Date.now() + Math.random(), score: p.score, time, shots: S.shots, date: Date.now() };
-      const rank = saveBest(entry);
+      const rank = saveBest(entry, S.respawn);
       body.innerHTML = `<h2>Table Cleared!</h2>
         <div class="result">
           <div class="bigscore">${p.score}<span style="font-size:22px;color:var(--muted)"> / 51</span></div>
@@ -377,7 +463,8 @@
           <div class="line"><span>Legal pots</span><b>${p.legalPots}</b></div>
           <div class="line"><span>Penalties</span><b>${p.penalties}</b></div>
         </div>
-        ${bestsTable(entry.id)}`;
+        <h3 class="lbhead">${S.respawn ? 'Respawn Foul Balls' : 'Standard'} leaderboard</h3>
+        ${bestsTable(entry.id, S.respawn)}`;
     } else {
       const [a, b] = S.players;
       let w = -1, why = '';
@@ -385,6 +472,7 @@
       else if (a.penalties !== b.penalties) { w = a.penalties < b.penalties ? 0 : 1; why = 'Tie-break: fewer penalties'; }
       else if (a.legalPots !== b.legalPots) { w = a.legalPots > b.legalPots ? 0 : 1; why = 'Tie-break: more legal pots'; }
       body.innerHTML = `<h2>${w < 0 ? "It's a draw!" : `Player ${w + 1} wins!`}</h2>
+        ${S.respawn ? '<div><span class="badge">↺ Respawn Foul Balls</span></div>' : ''}
         ${why ? `<div><span class="badge">${why}</span></div>` : ''}
         <div class="result">
           <div class="line"><span></span><b>P1 &nbsp;·&nbsp; P2</b></div>
@@ -406,7 +494,7 @@
       return `<span class="mini ${wild ? 'wild' : ''} ${gone ? 'gone' : ''}" style="--c:${BALL_COLOR[id]};${wild ? '--s:' + STRIPE[id] : ''}"><span>${id}</span></span>`;
     }).join('') + '</div>';
   }
-  const btnsHTML = () => `<div class="btns"><button data-act="restart" title="Restart">↻</button><button data-act="menu" title="Menu">☰</button><button data-act="mute" title="Sound">${S.muted ? '🔇' : '🔊'}</button></div>`;
+  const btnsHTML = () => `${S.respawn ? '<span class="modetag" title="Respawn Foul Balls is on">↺ Respawn</span>' : ''}<div class="btns"><button data-act="restart" title="Restart">↻</button><button data-act="menu" title="Menu">☰</button><button data-act="mute" title="Sound">${S.muted ? '🔇' : '🔊'}</button></div>`;
   function pbox(i, wide) {
     const p = S.players[i], active = S.cur === i && S.phase !== 'over';
     const status = S.phase === 'over' ? 'FINISHED' : active ? (S.phase === 'moving' ? 'SHOOTING…' : 'YOUR TURN') : 'WAITING';
@@ -710,7 +798,17 @@
       const x = b.fall.x0 + (b.fall.p.x - b.fall.x0) * e, y = b.fall.y0 + (b.fall.p.y - b.fall.y0) * e;
       drawBall(ctx, x, y, b.id, rot, 1 - 0.45 * k, 1 - 0.8 * k, false);
     }
-    for (const b of S.balls) if (b.on) drawBall(ctx, b.x, b.y, b.id, rot);
+    for (const b of S.balls) {
+      if (!b.on) continue;
+      if (b.spawnT !== undefined && b.spawnT < 0.4) {
+        const k = b.spawnT / 0.4;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R * (1 + 1.6 * k), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255,236,170,${0.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.stroke();
+        ctx.restore();
+        drawBall(ctx, b.x, b.y, b.id, rot, 0.4 + 0.6 * k, 0.3 + 0.7 * k);
+      } else drawBall(ctx, b.x, b.y, b.id, rot);
+    }
 
     if (S.phase === 'ready') drawAim(ctx);
 
@@ -779,6 +877,7 @@
     } else acc = 0;
     let falling = false;
     for (const b of S.balls) if (b.fall && b.fall.t < FALL_TIME) { b.fall.t += dt; falling = true; }
+    for (const b of S.balls) if (b.spawnT !== undefined && b.spawnT < 0.4) b.spawnT += dt;
     if (S.phase === 'moving' && !falling && S.balls.every(b => !b.on || (b.vx === 0 && b.vy === 0))) resolveTurn();
     for (const f of S.floaters) f.t += dt;
     S.floaters = S.floaters.filter(f => f.t < f.life);
@@ -840,12 +939,17 @@
       case 'twop': showPanel('pTwo'); break;
       case 'pass': startGame('pass'); break;
       case 'face': startGame('face'); break;
-      case 'bests': panelBack = 'pMenu'; document.getElementById('bestsBody').innerHTML = bestsTable(); showPanel('pBests'); break;
+      case 'bests': panelBack = 'pMenu'; renderBestsPanel(); showPanel('pBests'); break;
+      case 'respawn':
+        S.respawnPref = !S.respawnPref;
+        localStorage.setItem('octapool.respawn', S.respawnPref ? '1' : '0');
+        renderRespawnToggle();
+        break;
       case 'rules': showPanel('pRules'); break;
       case 'back': showPanel('pMenu'); break;
       case 'resume': hideOverlay(); break;
       case 'clearbests':
-        if (confirm('Clear all personal bests?')) { localStorage.removeItem(BESTS_KEY); document.getElementById('bestsBody').innerHTML = bestsTable(); }
+        if (confirm('Clear all personal bests?')) { localStorage.removeItem(BESTS_KEY); localStorage.removeItem(BESTS_KEY_RESPAWN); renderBestsPanel(); }
         break;
       case 'again': case 'restart': startGame(); break;
       case 'menu':
@@ -871,5 +975,6 @@
   S.phase = 'menu';
   resize();
   showPanel('pMenu');
+  renderRespawnToggle();
   requestAnimationFrame(frame);
 })();

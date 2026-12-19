@@ -59,6 +59,24 @@ Each shot creates a record:
   - A toast appears when one ball is left, reminding the player about the wall-bounce rule.
 - **Timer:** starts on the first shot release (`performance.now()`) and stops the moment the 10th ball is potted.
 
+### Respawn Foul Balls (optional toggle)
+- **Settings:**
+  - `S.respawnPref` is the menu toggle, persisted in `localStorage['octapool.respawn']`.
+  - `S.respawn` is copied from it in `startGame()`, so a change mid-game only applies from the next game.
+- **Marking fouls:** in `potBall()`, any non-valid pot (wrong net, direct pot, or no-wall final ball) applies the penalty as normal, then sets `b.respawnPending = true`. The floater note gets "· respawns" appended.
+- **Respawning:** `resolveTurn()` calls `respawnFouls()` first, before the game-end check and turn switching. So with the toggle on, `remaining() === 0` only happens once every ball has been potted legally.
+  - The timer also only stops when `remaining() === 0 && !pendingRespawns()`.
+- **Formation** (`gap = 1.15 r`):
+  - 1 ball goes to `(0,0)`.
+  - 2 balls go to `(±gap, 0)`.
+  - n ≥ 3 balls are evenly spaced on a circle starting at the top, radius `gap / sin(π/n)`, which keeps neighbouring centres `2.3 r` apart.
+- **Occupied spots:** resting balls are never disturbed.
+  - For 2+ balls, `findRingFormation()` first tries to keep the whole symmetric pair or circle intact around `(0,0)` by testing small rotations (`0, ±1/8, ±2/8, ±3/8, 4/8` of the angular step) and expanding the radius in 4-unit steps up to `baseR + 5r`, so a resting ball at the centre or inside the circle is cleanly straddled/surrounded.
+  - For 1 ball, or if the middle is too crowded for a whole ring, `nearestFreeSpot()` searches outward from each ball's target in 3-unit rings. A spot is free if it's at least `2r+2` from every ball on the table (including balls respawned earlier in the same batch) and inside `apothem − 2r`.
+- **Visual cue:** each respawned ball gets `spawnT = 0` and scales and fades in over 0.4 s with an expanding gold ring. A toast says "Foul ball respawned at centre" or "N foul balls respawned".
+- **Leaderboards:** split into `octapool.bests.v1` (Standard) and `octapool.bests.respawn.v1` (Respawn). The Personal Bests panel shows both, and "Clear" wipes both.
+- **HUD and results:** the HUD shows a "↺ Respawn" tag, and the game-over screen shows a badge when the toggle is on.
+
 ## 5. Rendering
 - **Static table cache:** an offscreen canvas holds the table and is rebuilt only when the canvas size or game mode changes. It contains:
   - procedural wood grain (seeded LCG, sine-wave grain lines and broad bands), with grain on each rail rotated to run along that rail;
@@ -116,3 +134,4 @@ The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrweng
 ## 9. Changelog
 - **v1.0:** first build from the GDD. Octagon table, cue-less physics, full scoring and foul rules, Single Player with personal bests, Pass-and-Play and Face-to-Face two-player modes.
 - **v1.0.1:** clarified the striker-rebound rule in the GDD (§3.6 and the scoring table). Rewrote the README as a game introduction with features and rules. Added this document.
+- **v1.1:** optional **Respawn Foul Balls** toggle (GDD §5). Fouled balls return to the centre, either side of it, or a circle around it, with a nearest-free-spot fallback. Separate Respawn leaderboard, HUD tag, fade-in animation.
