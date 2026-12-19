@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a0f08">
+<meta name="description" content="OctaPool — cue-less billiards on a polished wooden octagon. Shoot any ball, carom the others into their numbered nets.">
+<title>OctaPool</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='30,2 70,2 98,30 98,70 70,98 30,98 2,70 2,30' fill='%23b8743a' stroke='%235a2e14' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='18' fill='%23f5c518'/%3E%3Ctext x='50' y='57' font-size='20' text-anchor='middle' font-family='Arial' font-weight='bold'%3E8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="hudTop" class="hud"></div>
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div id="hudBottom" class="hud"></div>
+</div>
+
+<div id="overlay">
+  <section class="panel" id="pMenu">
+    <h1>Octa<span>Pool</span></h1>
+    <p class="tag">No cue ball. Eight nets. Shoot any ball — carom the others home.</p>
+    <button class="primary" id="resumeBtn" data-act="resume" style="display:none">Resume Game</button>
+    <button class="big" data-act="single">Single Player<small>Time &amp; score attack</small></button>
+    <button class="big" data-act="twop">Two Players<small>Local competitive</small></button>
+    <div class="row">
+      <button data-act="bests">Personal Bests</button>
+      <button data-act="rules">How to Play</button>
+    </div>
+  </section>
+
+  <section class="panel" id="pTwo">
+    <h2>Two Players</h2>
+    <button class="big" data-act="pass">Pass-and-Play<small>Shared orientation — pass the device</small></button>
+    <button class="big" data-act="face">Face-to-Face<small>Tablet flat between players — split HUD</small></button>
+    <button data-act="back">Back</button>
+  </section>
+
+  <section class="panel" id="pBests">
+    <h2>Personal Bests</h2>
+    <div id="bestsBody"></div>
+    <div class="row">
+      <button data-act="back">Back</button>
+      <button data-act="clearbests" class="danger">Clear</button>
+    </div>
+  </section>
+
+  <section class="panel" id="pRules">
+    <h2>How to Play</h2>
+    <div class="rules">
+      <p><b>Shoot any ball.</b> Press on a ball, drag <i>backward</i> to set aim &amp; power, release to shoot. Drag back onto the ball to cancel.</p>
+      <p><b>Indirect pots only.</b> The ball you shoot can't be potted directly. Balls it knocks in (or that a chain reaction knocks in) score. Bouncing off walls first is fine.</p>
+      <p><b>Nets.</b> Ball <b>N</b> into net <b>N</b> scores <b>+N</b>. <b class="o">O</b> scores the net number in any odd net, <b class="e">E</b> in any even net.</p>
+      <p><b>Penalties: −⌈M/2⌉</b> for a ball in the wrong net <b>M</b>, or if the shot ball drops in directly.</p>
+      <p><b>Final ball:</b> may be shot directly, but must bounce off at least one wall before dropping.</p>
+      <p><b>Max score 51.</b> Single player is timed from your first shot. In two-player, you keep shooting while you pot legally with no penalty.</p>
+    </div>
+    <button data-act="back">Back</button>
+  </section>
+
+  <section class="panel" id="pOver">
+    <div id="overBody"></div>
+    <div class="row">
+      <button class="primary" data-act="again">Play Again</button>
+      <button data-act="menu">Menu</button>
+    </div>
+  </section>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
