@@ -2,10 +2,10 @@
 
 export const DEG = Math.PI / 180;
 export const R = 400;                       // playing surface circumradius (logical units)
-export const BALL_R = 21;
-export const RAIL = 72;                     // rail thickness
-export const POCKET_GAP = BALL_R * 1.72;    // wall truncation from vertex => pocket mouth
-export const CAPTURE_R = BALL_R * 1.48;     // pocket capture radius
+export const BALL_R = 26;
+export const RAIL = 84;                     // rail thickness
+export const POCKET_GAP = BALL_R * 1.62;    // wall truncation from vertex => pocket mouth
+export const CAPTURE_R = BALL_R * 1.44;     // pocket capture radius
 export const WALL_E = 0.91;                 // polished wood rail restitution
 export const BALL_E = 0.96;                 // ball-ball restitution
 export const LIN_DAMP = 0.42;               // very low linear damping (1/s)
@@ -14,10 +14,10 @@ export const SLOW_SPEED = 28;
 export const SLOW_DECEL = 60;               // gentle final-roll friction
 export const STOP_SPEED = 3.5;
 export const PHYS_DT = 1 / 480;             // 8 sub-steps per 60 Hz frame
-export const MAX_SPEED = 1480;
-export const MAX_DRAG = 185;
+export const MAX_SPEED = 1520;
+export const MAX_DRAG = 190;
 export const MIN_DRAG = 14;
-export const VIEW_HALF = 494;
+export const VIEW_HALF = 508;
 export const APOTHEM = R * Math.cos(22.5 * DEG);
 export const OUTER_R = R + RAIL / Math.cos(22.5 * DEG);
 export const FALL_TIME = 0.28;

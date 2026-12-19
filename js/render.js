@@ -171,19 +171,19 @@ function buildTable() {
     g.beginPath(); g.arc(p.x, p.y, pr, 0, Math.PI * 2);
     g.strokeStyle = 'rgba(0,0,0,.72)'; g.lineWidth = 2.2; g.stroke();
 
-    const bx = p.x + p.ux * (POCKET_GAP + 18), by = p.y + p.uy * (POCKET_GAP + 18);
+    const bx = p.x + p.ux * (POCKET_GAP + 24), by = p.y + p.uy * (POCKET_GAP + 24);
     g.save();
     g.translate(bx, by);
     if (S.mode === 'face') g.rotate(Math.atan2(-p.uy, -p.ux) - Math.PI / 2 + Math.PI);
-    g.beginPath(); g.arc(0, 1.5, 16, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.fill();
-    g.beginPath(); g.arc(0, 0, 15.5, 0, Math.PI * 2);
+    g.beginPath(); g.arc(0, 2, 22.5, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(0,0,0,.48)'; g.fill();
+    g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2);
     g.fillStyle = BALL_COLOR[p.n]; g.fill();
-    g.lineWidth = 3; g.strokeStyle = p.n % 2 ? ODD_RING : EVEN_RING; g.stroke();
-    g.beginPath(); g.arc(0, 0, 9.2, 0, Math.PI * 2); g.fillStyle = '#fffdf7'; g.fill();
-    g.fillStyle = '#111'; g.font = '800 13.5px system-ui, sans-serif';
+    g.lineWidth = 3.6; g.strokeStyle = p.n % 2 ? ODD_RING : EVEN_RING; g.stroke();
+    g.beginPath(); g.arc(0, 0, 13.8, 0, Math.PI * 2); g.fillStyle = '#fffdf7'; g.fill();
+    g.fillStyle = '#111'; g.font = '800 20.5px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(p.n), 0, 0.8);
+    g.fillText(String(p.n), 0, 1);
     g.restore();
   }
   return c;
@@ -221,13 +221,13 @@ function drawBall(g, x, y, id, rot, scale = 1, alpha = 1, shadow = true) {
     g.fillRect(-r, -bh - 1.5, 2 * r, 2);
     g.fillRect(-r, bh - 0.5, 2 * r, 2);
   }
-  g.beginPath(); g.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+  g.beginPath(); g.arc(0, 0, r * 0.54, 0, Math.PI * 2);
   g.fillStyle = '#fffdf7'; g.fill();
   if (typeof id === 'string') {
-    g.strokeStyle = 'rgba(218,175,88,.85)'; g.lineWidth = 1.4; g.stroke();
+    g.strokeStyle = 'rgba(218,175,88,.85)'; g.lineWidth = 1.6; g.stroke();
   }
   g.fillStyle = typeof id === 'string' ? STRIPE[id] : '#141210';
-  g.font = `800 ${Math.round(r * 0.68)}px system-ui, sans-serif`;
+  g.font = `800 ${Math.round(r * 0.74)}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(String(id), 0, r * 0.05);
   g.restore();
@@ -264,12 +264,12 @@ function drawAim(g) {
   g.save();
   for (const p of pockets) {
     if (!validPocketFor(focusBall.id, p.n)) continue;
-    const bx = p.x + p.ux * (POCKET_GAP + 18), by = p.y + p.uy * (POCKET_GAP + 18);
+    const bx = p.x + p.ux * (POCKET_GAP + 24), by = p.y + p.uy * (POCKET_GAP + 24);
     const glow = typeof focusBall.id === 'string' ? STRIPE[focusBall.id] : '#f5d27a';
     g.beginPath(); g.arc(p.x, p.y, POCKET_GAP + 4, 0, Math.PI * 2);
-    g.strokeStyle = glow; g.globalAlpha = 0.25 + 0.35 * pulse; g.lineWidth = 4; g.stroke();
-    g.beginPath(); g.arc(bx, by, 19 + 2.5 * pulse, 0, Math.PI * 2);
-    g.strokeStyle = glow; g.globalAlpha = 0.4 + 0.45 * pulse; g.lineWidth = 2.8; g.stroke();
+    g.strokeStyle = glow; g.globalAlpha = 0.25 + 0.35 * pulse; g.lineWidth = 4.5; g.stroke();
+    g.beginPath(); g.arc(bx, by, 26 + 3 * pulse, 0, Math.PI * 2);
+    g.strokeStyle = glow; g.globalAlpha = 0.4 + 0.45 * pulse; g.lineWidth = 3.2; g.stroke();
   }
   g.globalAlpha = 1;
 
@@ -383,7 +383,7 @@ export function draw(canvas, ctx) {
     ctx.rotate(rot);
     ctx.fillStyle = 'rgba(255,245,225,.85)'; ctx.font = '600 17px system-ui'; ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6;
-    ctx.fillText('Press any ball, drag back, release to shoot', 0, 178);
+    ctx.fillText('Press any ball, drag back, release to shoot', 0, 205);
     ctx.restore();
   }
 
