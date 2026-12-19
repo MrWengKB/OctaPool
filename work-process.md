@@ -17,7 +17,7 @@ No framework, no build step, no dependencies. Static files served by Caddy.
 | `js/render.js` | Offscreen wooden table cache, phenolic-resin ball renderer, aiming overlay with target-net glow, impact ripples, floaters, and toasts. |
 | `js/ui.js` | HUD rendering, overlay panels, game-over summary, and game lifecycle (`startGame`, `endGame`). |
 | `js/main.js` | Canvas `resize()` + `ResizeObserver`, `requestAnimationFrame` loop, pointer/keyboard/click handlers, and service worker registration. |
-| `manifest.webmanifest`, `sw.js`, `favicon.svg`, `icons/` | Progressive Web App manifest, network-first offline service worker, SVG favicon, Apple touch icon (180×180), and Android/maskable PNG icons (192, 512). |
+| `manifest.webmanifest`, `sw.js`, `favicon.png`, `apple-touch-icon.png`, `icon-*.png` | Progressive Web App manifest, network-first offline service worker, favicon, Apple touch icon (180×180), and Android/maskable PNG icons (192, 512) at the repo root. |
 
 ## 2. Coordinate System & Geometry
 - Logical units are centred on the table at `(0,0)`. The playing octagon's circumradius is `R = 400`, so the apothem is `R·cos 22.5° ≈ 369.6`.
