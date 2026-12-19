@@ -56,11 +56,12 @@ export function showOver() {
     const rank = saveBest(entry, S.respawn);
     body.innerHTML = `<h2>Table Cleared!</h2>
       <div class="result">
-        <div class="bigscore">${p.score}<span style="font-size:22px;color:var(--muted)"> / 51</span></div>
+        <div class="bigscore">${p.score}<span style="font-size:22px;color:var(--muted)"> / 96</span></div>
         ${rank >= 0 ? `<div><span class="badge">${rank === 0 ? '🏆 New personal best!' : 'Personal best #' + (rank + 1)}</span></div>` : ''}
         <div class="line"><span>Time</span><b>${fmtTime(time)}</b></div>
         <div class="line"><span>Shots</span><b>${S.shots}</b></div>
         <div class="line"><span>Legal pots</span><b>${p.legalPots}</b></div>
+        <div class="line"><span>Best combo</span><b>${p.maxCombo || 0}×</b></div>
         <div class="line"><span>Penalties</span><b>${p.penalties}</b></div>
       </div>
       <h3 class="lbhead">${S.respawn ? 'Respawn Foul Balls' : 'Standard'} leaderboard</h3>
@@ -78,6 +79,7 @@ export function showOver() {
         <div class="line"><span></span><b>P1 &nbsp;·&nbsp; P2</b></div>
         <div class="line"><span>Score</span><b>${a.score} &nbsp;·&nbsp; ${b.score}</b></div>
         <div class="line"><span>Legal pots</span><b>${a.legalPots} &nbsp;·&nbsp; ${b.legalPots}</b></div>
+        <div class="line"><span>Best combo</span><b>${a.maxCombo || 0}× &nbsp;·&nbsp; ${b.maxCombo || 0}×</b></div>
         <div class="line"><span>Penalties</span><b>${a.penalties} &nbsp;·&nbsp; ${b.penalties}</b></div>
         <div class="line"><span>Shots</span><b>${a.shots} &nbsp;·&nbsp; ${b.shots}</b></div>
       </div>`;
@@ -101,10 +103,11 @@ function btnsHTML() {
 function pbox(i, wide) {
   const p = S.players[i], active = S.cur === i && S.phase !== 'over';
   const status = S.phase === 'over' ? 'FINISHED' : active ? (S.phase === 'moving' ? 'SHOOTING…' : 'YOUR TURN') : 'WAITING';
+  const combo = p.combo >= 2 ? ` · 🔥${p.combo}×` : '';
   if (wide) {
-    return `<div class="pbox wide ${active ? 'active' : ''}"><div><label>Player ${i + 1}</label><b>${p.score}</b></div><div><span class="status">${status}</span><small>${p.legalPots} pots · ${p.penalties} fouls</small></div></div>`;
+    return `<div class="pbox wide ${active ? 'active' : ''}"><div><label>Player ${i + 1}</label><b>${p.score}</b></div><div><span class="status">${status}</span><small>${p.legalPots} pots · ${p.penalties} fouls${combo}</small></div></div>`;
   }
-  return `<div class="pbox ${active ? 'active' : ''}"><label>Player ${i + 1}</label><b>${p.score}</b><small>${p.penalties} fouls</small></div>`;
+  return `<div class="pbox ${active ? 'active' : ''}"><label>Player ${i + 1}</label><b>${p.score}</b><small>${p.penalties} fouls${combo}</small></div>`;
 }
 
 export function renderHUD() {
@@ -115,8 +118,10 @@ export function renderHUD() {
     return;
   }
   if (S.mode === 'single') {
+    const p = S.players[0];
     hudTop.classList.remove('flip');
-    hudTop.innerHTML = `<div class="stat"><label>Score</label><b>${S.players[0].score}</b></div>
+    hudTop.innerHTML = `<div class="stat"><label>Score</label><b>${p.score}</b></div>
+      ${p.combo >= 2 ? `<div class="stat combo"><label>Combo</label><b>${p.combo}×</b></div>` : ''}
       <div class="stat"><label>Time</label><b id="hTime">${fmtTime(curTime())}</b></div>
       <div class="stat"><label>Shots</label><b>${S.shots}</b></div>${trackerHTML()}${btnsHTML()}`;
     hudBottom.innerHTML = '';
@@ -135,7 +140,7 @@ export function startGame(mode) {
   S.mode = mode || S.mode;
   S.balls = rack();
   const np = S.mode === 'single' ? 1 : 2;
-  S.players = Array.from({ length: np }, () => ({ score: 0, penalties: 0, legalPots: 0, shots: 0 }));
+  S.players = Array.from({ length: np }, () => ({ score: 0, penalties: 0, legalPots: 0, shots: 0, combo: 0, maxCombo: 0 }));
   S.cur = 0; S.shots = 0; resetTimer();
   S.shot = null; S.aim = null; S.floaters = []; S.toasts = []; S.impacts = []; S.lastRank = -1;
   S.phase = 'ready';

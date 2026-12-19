@@ -3,14 +3,14 @@
 
 🎱 **Play now:** https://octapool.mrwengkb.com
 
-There is no cue ball. You shoot **any** ball on the table into the others, using caroms, chain reactions and wall banks to send each ball into its own numbered net.
+There is no cue ball. Shoot **any** ball on the table—pot it directly into its matching net for half points, or use caroms and chain reactions to pot balls indirectly for full points and build combos.
 
 ---
 
 ## Features
 - **Octagonal wooden table:** eight equal rails and eight corner nets numbered 1–8 clockwise. The playing surface is polished, low-friction wood, so balls glide far and 2–3 wall bank shots really work.
 - **10 balls:** numbered balls 1–8, plus two wildcards: **O** (Odd) and **E** (Even).
-- **Slingshot aiming:** press any ball, drag back to set aim and power, release to shoot. A dashed line shows the path, a ghost ball marks the first impact, and the target ball's direction is previewed. A pocket is flagged **FOUL** if the shot would drop straight in.
+- **Slingshot aiming:** press any ball, drag back to set aim and power, release to shoot. A dashed line shows the path, a ghost ball marks the first impact, and the target ball's direction is previewed. Aiming directly at a pocket highlights **DIRECT +⌈N/2⌉** for a matching net or **FOUL** for a mismatched net.
 - **Floating score feedback:** +N / −M pops up over each net as balls drop.
 - **Single Player (Time & Score Attack):** clear the table with the highest score in the fastest time. The top 10 personal bests are saved in your browser.
 - **Two Players (local):**
@@ -22,23 +22,23 @@ There is no cue ball. You shoot **any** ball on the table into the others, using
 ## Rules
 ### Shooting
 1. On your turn, shoot **any ball** still on the table. That ball is the **striker**.
-2. **Indirect pots only:** the striker can't be potted directly. Balls it knocks in, directly or through a chain reaction, are scored.
-3. **Wall-first shots are legal:** the striker may bounce off walls before hitting another ball.
-4. **Illegal pot:** if the striker drops in before touching any other ball, it's a foul.
-5. **Striker rebound:** if the striker hits another ball first and *then* drops in, it is scored normally, like any other ball.
-6. **Final ball:** when only one ball is left, you may shoot it directly, but it must **bounce off at least one wall** before dropping. Otherwise it's a foul.
+2. **Direct pot (half points):** shooting the striker directly into its matching net (without hitting another ball) is legal and scores **+⌈N/2⌉** (half the net number, rounded up).
+3. **Indirect pot (full points):** any ball knocked in by another ball—or the striker itself after bouncing off another ball (**striker rebound**)—scores the full **+N** when it enters a matching net.
+4. **Only illegal pot — wrong net:** potting any ball into a mismatched net **M** incurs a **−⌈M/2⌉** penalty and resets your combo.
 
-### Scoring
+### Scoring & Combos
 | Event | Score |
 | :--- | :--- |
-| Ball **N** into net **N** | **+N** |
-| **O** into any odd net (1, 3, 5, 7) | **+net number** |
-| **E** into any even net (2, 4, 6, 8) | **+net number** |
-| Any ball into a wrong net **M** | **−⌈M/2⌉** |
-| Illegal pot into net **M** | **−⌈M/2⌉** |
+| Indirect pot: Ball **N** into net **N** | **+N** |
+| Indirect pot: **O** into any odd net (1, 3, 5, 7) | **+net number** |
+| Indirect pot: **E** into any even net (2, 4, 6, 8) | **+net number** |
+| Direct pot into matching net **N** (1–8, O, or E) | **+⌈N/2⌉** |
+| **N-combo** (Nth consecutive legal pot) | **+(N−1)** bonus (2nd +1, 3rd +2, 4th +3…) |
+| Wrong net **M** (only illegal pot) | **−⌈M/2⌉** (resets combo) |
 
+- Missing a shot (no legal pot) or committing a wrong-net foul resets your combo to **0**.
 - The score never goes below **0**.
-- The maximum score is **51** (1+2+…+8, plus 7 for O and 8 for E).
+- The maximum score is **96** (51 base + 45 combo bonus for a 10-combo).
 - The game ends when all 10 balls are netted.
 
 ### Optional: ↺ Respawn Foul Balls

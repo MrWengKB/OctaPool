@@ -169,7 +169,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 // ---------------------------------------------------------------- boot
 S.mode = 'single';
 S.balls = rack();
-S.players = [{ score: 0, penalties: 0, legalPots: 0, shots: 0 }];
+S.players = [{ score: 0, penalties: 0, legalPots: 0, shots: 0, combo: 0, maxCombo: 0 }];
 S.phase = 'menu';
 resize();
 showPanel('pMenu');

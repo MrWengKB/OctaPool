@@ -303,11 +303,13 @@ function drawAim(g) {
   g.setLineDash([]);
   if (hit) {
     if (hit.type === 'pocket') {
+      const ok = validPocketFor(b.id, hit.p.n);
       g.beginPath(); g.arc(hit.p.x, hit.p.y, POCKET_GAP + 4, 0, Math.PI * 2);
-      g.strokeStyle = '#ff5252'; g.lineWidth = 3.5; g.stroke();
-      g.fillStyle = '#ff7070'; g.font = '800 13px system-ui'; g.textAlign = 'center';
+      g.strokeStyle = ok ? '#7dffa0' : '#ff5252'; g.lineWidth = 3.5; g.stroke();
+      g.fillStyle = ok ? '#9bffb8' : '#ff7070'; g.font = '800 13px system-ui'; g.textAlign = 'center';
       g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 4;
-      g.fillText('FOUL', hit.p.x - hit.p.ux * 50, hit.p.y - hit.p.uy * 50 + 4);
+      const lbl = ok ? `DIRECT +${Math.ceil(hit.p.n / 2)}` : 'FOUL';
+      g.fillText(lbl, hit.p.x - hit.p.ux * 54, hit.p.y - hit.p.uy * 54 + 4);
     } else {
       g.beginPath(); g.arc(hit.x, hit.y, BALL_R, 0, Math.PI * 2);
       g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();

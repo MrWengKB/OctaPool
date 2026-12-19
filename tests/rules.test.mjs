@@ -20,7 +20,7 @@ function resetGame({ mode = 'single', respawn = false, balls = null } = {}) {
   S.toasts = [];
   S.impacts = [];
   S.players = Array.from({ length: mode === 'single' ? 1 : 2 }, () => ({
-    score: 0, penalties: 0, legalPots: 0, shots: 0
+    score: 0, penalties: 0, legalPots: 0, shots: 0, combo: 0, maxCombo: 0
   }));
   S.balls = balls || rack();
   setPhysicsHooks({ onHUD: () => {}, onEnd: () => {} });
@@ -40,7 +40,7 @@ test('rack produces 10 non-overlapping balls inside the octagon', () => {
   }
 });
 
-test('scoring: legal indirect pot, wrong net penalty, and O/E wildcards', () => {
+test('scoring: indirect pot full score, combo bonus, and wrong-net penalty', () => {
   const b3 = mkBall(3, 0, 0);
   const b5 = mkBall(5, 100, 0);
   const bO = mkBall('O', -100, 0);
@@ -48,91 +48,133 @@ test('scoring: legal indirect pot, wrong net penalty, and O/E wildcards', () => 
   resetGame({ balls: [b3, b5, bO, bE] });
 
   shoot(b3, 100, 0);
-  // non-striker 5 potted into net 5 => +5
+  // 1st score: non-striker 5 into net 5 => +5 (+0 combo) = 5
   potBall(b5, pockets[4]);
   assert.equal(S.players[0].score, 5);
+  assert.equal(S.players[0].combo, 1);
   assert.equal(S.players[0].legalPots, 1);
 
-  // wildcard O into odd net 7 => +7 (total 12)
+  // 2nd consecutive score: wildcard O into odd net 7 => +7 +1 combo = +8 (total 13)
   potBall(bO, pockets[6]);
-  assert.equal(S.players[0].score, 12);
+  assert.equal(S.players[0].score, 13);
+  assert.equal(S.players[0].combo, 2);
   assert.equal(S.players[0].legalPots, 2);
 
-  // wildcard E into odd net 3 => penalty -ceil(3/2) = -2 (total 10)
+  // Wrong net: wildcard E into odd net 3 => penalty -ceil(3/2) = -2 (total 11), combo resets to 0
   potBall(bE, pockets[2]);
-  assert.equal(S.players[0].score, 10);
+  assert.equal(S.players[0].score, 11);
+  assert.equal(S.players[0].combo, 0);
+  assert.equal(S.players[0].maxCombo, 2);
   assert.equal(S.players[0].penalties, 1);
 });
 
-test('striker rules: direct pot is foul, rebound after hitting ball is legal', () => {
-  const b1 = mkBall(1, 0, 0);
-  const b2 = mkBall(2, 100, 0);
-  resetGame({ balls: [b1, b2] });
-  S.players[0].score = 10;
+test('direct pot scores half rounded up; striker rebound scores full', () => {
+  const b5 = mkBall(5, 0, 0);
+  const b6 = mkBall(6, 100, 0);
+  const b2 = mkBall(2, -100, 0);
+  resetGame({ balls: [b5, b6, b2] });
 
-  // Direct pot without hitting another ball => foul (-ceil(1/2) = -1)
-  shoot(b1, 100, 0);
-  potBall(b1, pockets[0]);
-  assert.equal(S.players[0].score, 9);
-  assert.equal(S.players[0].penalties, 1);
+  // Direct pot ball 5 into net 5 => +ceil(5/2) = +3 (legal, 1-combo)
+  shoot(b5, 100, 0);
+  potBall(b5, pockets[4]);
+  assert.equal(S.players[0].score, 3);
+  assert.equal(S.players[0].penalties, 0);
+  assert.equal(S.players[0].combo, 1);
+  resolveTurn();
 
-  // Striker rebound after hitting another ball => legal (+2)
-  const b1b = mkBall(1, 0, 0);
-  const b2b = mkBall(2, 100, 0);
-  resetGame({ balls: [b1b, b2b] });
+  // Direct pot ball 6 into net 6 immediately after => +ceil(6/2) + 1 (2-combo) = +4 (total 7)
+  shoot(b6, 100, 0);
+  potBall(b6, pockets[5]);
+  assert.equal(S.players[0].score, 7);
+  assert.equal(S.players[0].combo, 2);
+  resolveTurn();
+
+  // Striker rebound: shoot ball 2, hits another ball first, drops into net 2 => full +2 + 2 (3-combo) = +4 (total 11)
+  const b2b = mkBall(2, 0, 0);
+  const b4b = mkBall(4, 100, 0);
+  S.balls = [b2b, b4b];
   shoot(b2b, 100, 0);
   S.shot.hitBall = true;
   potBall(b2b, pockets[1]);
-  assert.equal(S.players[0].score, 2);
+  assert.equal(S.players[0].score, 11);
+  assert.equal(S.players[0].combo, 3);
+  assert.equal(S.players[0].maxCombo, 3);
+});
+
+test('final ball direct pot is legal (no wall bounce required) and wrong net is only foul', () => {
+  const b7 = mkBall(7, 0, 0);
+  resetGame({ balls: [b7] });
+
+  // Direct pot final ball 7 into net 7 without wall hit => legal +ceil(7/2) = +4
+  shoot(b7, 100, 0);
+  potBall(b7, pockets[6]);
+  assert.equal(S.players[0].score, 4);
   assert.equal(S.players[0].legalPots, 1);
   assert.equal(S.players[0].penalties, 0);
-});
 
-test('final ball rule: requires at least one wall bounce', () => {
-  const b8 = mkBall(8, 0, 0);
-  resetGame({ balls: [b8] });
+  // Wrong net on final ball => foul -ceil(8/2) = -4
+  const b7b = mkBall(7, 0, 0);
+  resetGame({ balls: [b7b] });
   S.players[0].score = 10;
-
-  // No wall hit => foul (-ceil(8/2) = -4)
-  shoot(b8, 100, 0);
-  potBall(b8, pockets[7]);
+  shoot(b7b, 100, 0);
+  potBall(b7b, pockets[7]);
   assert.equal(S.players[0].score, 6);
   assert.equal(S.players[0].penalties, 1);
-
-  // With wall hit => legal (+8)
-  const b8b = mkBall(8, 0, 0);
-  resetGame({ balls: [b8b] });
-  shoot(b8b, 100, 0);
-  S.shot.wallHits = 1;
-  potBall(b8b, pockets[7]);
-  assert.equal(S.players[0].score, 8);
-  assert.equal(S.players[0].legalPots, 1);
 });
 
-test('two-player turn switching: keep turn on clean pot, switch on miss or penalty', () => {
+test('combo resets on dry shot (miss) and carries over on consecutive scoring shots', () => {
+  const b1 = mkBall(1, 0, 0);
+  const b2 = mkBall(2, 100, 0);
+  const b4 = mkBall(4, -100, 0);
+  const b8 = mkBall(8, 0, 100);
+  resetGame({ balls: [b1, b2, b4, b8] });
+
+  // Shot 1: direct pot 1 into net 1 => +1 (combo 1)
+  shoot(b1, 100, 0);
+  potBall(b1, pockets[0]);
+  resolveTurn();
+  assert.equal(S.players[0].combo, 1);
+
+  // Shot 2: miss (no pots) => combo resets to 0
+  shoot(b2, 10, 0);
+  resolveTurn();
+  assert.equal(S.players[0].combo, 0);
+
+  // Shot 3: direct pot 4 into net 4 => +2 (+0 bonus since combo reset) => total 3
+  shoot(b4, 100, 0);
+  potBall(b4, pockets[3]);
+  resolveTurn();
+  assert.equal(S.players[0].score, 3);
+  assert.equal(S.players[0].combo, 1);
+});
+
+test('two-player turn switching: keep turn on clean pot, switch on miss or wrong-net foul', () => {
   const b1 = mkBall(1, 0, 0);
   const b2 = mkBall(2, 100, 0);
   const b3 = mkBall(3, -100, 0);
   const b4 = mkBall(4, 0, 100);
   resetGame({ mode: 'pass', balls: [b1, b2, b3, b4] });
 
-  // Clean pot => P1 keeps turn
+  // Clean pot => P1 keeps turn and combo
   shoot(b1, 100, 0);
   potBall(b2, pockets[1]);
   resolveTurn();
   assert.equal(S.cur, 0);
+  assert.equal(S.players[0].combo, 1);
 
-  // Miss => switches to P2
+  // Miss => switches to P2 and P1 combo resets
   shoot(b1, 10, 0);
   resolveTurn();
   assert.equal(S.cur, 1);
+  assert.equal(S.players[0].combo, 0);
 
-  // Clean pot + penalty in same shot => switches back to P1
+  // Clean pot + wrong-net foul in same shot => switches back to P1 and P2 combo resets
   shoot(b1, 100, 0);
   potBall(b3, pockets[2]); // legal +3
-  potBall(b1, pockets[0]); // direct pot foul
+  potBall(b1, pockets[7]); // wrong net foul (ball 1 in net 8)
   resolveTurn();
   assert.equal(S.cur, 0);
+  assert.equal(S.players[1].combo, 0);
 });
 
 test('respawn foul balls: fouled balls return without overlapping resting balls', () => {

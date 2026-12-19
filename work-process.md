@@ -57,22 +57,22 @@ Each shot creates a record:
 ```
 - `hitBall` is set when the striker touches any other ball.
 - `wallHits` counts the striker's wall contacts (impact speed > 2).
-- **Non-striker balls** can only move because something hit them, so any non-striker that drops satisfies the indirect-hit rule automatically.
-- **Striker potted:**
-  - With `startCount ≥ 2` and `!hitBall`, it's an illegal **"Direct pot"**.
-  - With `startCount == 1` and `wallHits < 1`, it's an illegal **"No wall bounce"**.
-  - Otherwise it's scored normally. This includes the **striker rebound** case (hit a ball first, then dropped), as documented in GDD §3.6.
-- **Scoring happens at the moment a ball is potted:** the delta is applied with `max(0, score + delta)` and a floater is shown over the pocket. Each pot updates either `legalPots` or `penalties` for both the shot and the player.
+- **Direct vs. indirect pots:**
+  - A pot is **direct** when `b === sh.striker && !sh.hitBall`.
+  - Any other pot (non-striker balls, or the striker after hitting another ball) is **indirect**.
+  - The **only illegal pot** is a mismatched net (`!validPocketFor(b.id, n)`), which applies `−⌈n/2⌉` and resets `pl.combo = 0`.
+  - On a matching net: base score is `⌈n/2⌉` (direct) or `n` (indirect).
+- **Combo bonus:** each legal pot increments `pl.combo` (tracking `pl.maxCombo`) and adds `+(pl.combo - 1)` to that pot's score. A wrong-net foul resets `pl.combo = 0` immediately; a dry shot (`sh.legalPots === 0`) or any penalty on the shot resets `pl.combo = 0` in `resolveTurn()`. Max theoretical score is `51 + 45 = 96`.
+- **Scoring happens at the moment a ball is potted:** the delta is applied with `max(0, score + delta)` and a floater is shown over the pocket (showing Direct / Odd / Even / combo bonus tags). Each pot updates either `legalPots` or `penalties` for both the shot and the player.
 - **Turn resolution:** this runs once every ball has stopped and every pocket-drop animation (0.28 s) has finished.
   - In two-player modes, the turn is kept only if `legalPots > 0 && penalties === 0`; otherwise it switches.
-  - A toast appears when one ball is left, reminding the player about the wall-bounce rule.
 - **Timer:** starts on the first shot release, pauses automatically whenever the menu/overlay opens or the tab is backgrounded (`visibilitychange`), and stops permanently the moment the last ball is potted legally.
 
 ### Respawn Foul Balls (optional toggle)
 - **Settings:**
   - `S.respawnPref` is the menu toggle, persisted in `localStorage['octapool.respawn']`.
   - `S.respawn` is copied from it in `startGame()`, so a change mid-game only applies from the next game.
-- **Marking fouls:** in `potBall()`, any non-valid pot (wrong net, direct pot, or no-wall final ball) applies the penalty as normal, then sets `b.respawnPending = true`. The floater note gets "· respawns" appended.
+- **Marking fouls:** in `potBall()`, any mismatched-net pot applies the penalty as normal, resets combo, and sets `b.respawnPending = true`. The floater note gets "· respawns" appended.
 - **Respawning:** `resolveTurn()` calls `respawnFouls()` first, before the game-end check and turn switching. So with the toggle on, `remaining() === 0` only happens once every ball has been potted legally.
   - The timer also only stops when `remaining() === 0 && !pendingRespawns()`.
 - **Formation** (`gap = 1.15 r`):
@@ -103,7 +103,7 @@ Each shot creates a record:
   - The prediction uses exact analytic raycasts up to 1200 units: ray-circle intersections against other balls (`2r`) and pockets (`CAPTURE_R`), plus ray-capsule intersections (two offset segments + two rounded jaw end-caps of radius `r`) against all 8 walls.
   - Ball hit: a ghost ball plus the target's direction line.
   - Wall hit: the exact reflected direction.
-  - Pocket hit: a red **FOUL** ring.
+  - Pocket hit: a green **DIRECT +⌈N/2⌉** ring if the striker matches that pocket, or a red **FOUL** ring if mismatched.
   - A power ring around the striker shifts from green to red as power rises. Standard max drag is `190` logical units (`MAX_DRAG`), with **edge-drag assist** dynamically scaling the effective max drag down to the available screen margin when pulling a ball near a viewport edge. Speed is `1520 × power^1.15` for finer control at low power. Drags under 14 units cancel the shot.
 - **On-demand rendering:** the `requestAnimationFrame` loop tracks a `dirty` flag and skips `draw()` whenever the table is idle (no moving/falling/spawning balls, no active aim, and no live floaters/toasts/ripples), keeping idle mobile GPU usage at zero.
 - **Face-to-Face mode:**
@@ -149,3 +149,4 @@ The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrweng
 - **v1.2:** visual polish pass. Increased ball radius (`15 → 21`) with proportional pocket mouths (`1.72 r`), capture radius (`1.48 r`), and rails (`72`); added 3D phenolic-resin ball shading with warm wood bounce light, overhead lamp shadows, and gold-trimmed `O`/`E` bands; added inner rail cast shadow, subtle brass marquetry + center medallion, brushed-brass pocket collars, larger recessed pocket medallions, pulsing target-pocket highlight while aiming, impact ripples, and a dark-walnut pill HUD with inline SVG icons.
 - **v1.3:** split `game.js` into 8 native ES modules under `js/` (`config`, `state`, `audio`, `storage`, `physics`, `render`, `ui`, `main`); added `favicon.svg`, PWA `manifest.webmanifest`, offline `sw.js`, and generated `icons/` (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`).
 - **v1.4:** pauseable single-player timer (menu overlay + `visibilitychange`), on-demand canvas rendering (`dirty` flag for idle battery savings), exact analytic aim raycast (ball/pocket/capsule-wall), 3-pass collision relaxation for tight clusters, edge-drag assist near viewport boundaries, Service Worker `ignoreSearch: true` offline matching (navigate-only index fallback), Node unit test suite (`tests/rules.test.mjs`), and updated `work-process.md` constants.
+- **v1.5:** rule rebalance — direct striker pots into matching nets are now legal and score `+⌈N/2⌉` (half, rounded up); indirect pots (and striker rebounds) score full `+N`; mismatched net is now the only illegal pot (removed final-ball wall-bounce restriction); added `N`-combo streak bonus (`+(N−1)`), combo HUD/game-over display, green `DIRECT +N` aim preview, and max score `96`.

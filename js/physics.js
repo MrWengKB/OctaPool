@@ -2,7 +2,7 @@
 import {
   DEG, BALL_R, POCKET_GAP, CAPTURE_R, WALL_E, BALL_E, LIN_DAMP,
   ROLL_DECEL, SLOW_SPEED, SLOW_DECEL, MAX_SPEED, MAX_DRAG, MIN_DRAG,
-  APOTHEM, pockets, walls, edgeNormals, closestOnSeg, shuffle
+  APOTHEM, pockets, walls, edgeNormals, closestOnSeg, validPocketFor, shuffle
 } from './config.js';
 import { S, view, remaining, pendingRespawns, startTimer, stopTimer, toast } from './state.js';
 import { snd } from './audio.js';
@@ -143,23 +143,33 @@ export function potBall(b, p) {
   b.fall = { p, x0: b.x, y0: b.y, t: 0 };
   b.vx = b.vy = 0;
   const sh = S.shot, n = p.n;
-  let illegal = null;
-  if (sh && b === sh.striker) {
-    if (sh.startCount <= 1) { if (sh.wallHits < 1) illegal = 'No wall bounce!'; }
-    else if (!sh.hitBall) illegal = 'Direct pot!';
-  }
-  let delta, valid = false, note = '';
-  const pen = -Math.ceil(n / 2);
-  if (illegal) { delta = pen; note = illegal; }
-  else if (typeof b.id === 'number') {
-    if (b.id === n) { delta = n; valid = true; } else { delta = pen; note = 'Wrong net'; }
-  } else if (b.id === 'O') {
-    if (n % 2 === 1) { delta = n; valid = true; note = 'Odd wildcard'; } else { delta = pen; note = 'O needs odd net'; }
-  } else {
-    if (n % 2 === 0) { delta = n; valid = true; note = 'Even wildcard'; } else { delta = pen; note = 'E needs even net'; }
-  }
+  const direct = !!(sh && b === sh.striker && !sh.hitBall);
+  const match = validPocketFor(b.id, n);
   const who = sh ? sh.player : S.cur;
   const pl = S.players[who];
+  if (pl.combo === undefined) pl.combo = 0;
+  if (pl.maxCombo === undefined) pl.maxCombo = 0;
+
+  let delta, valid = false, note = '';
+  const pen = -Math.ceil(n / 2);
+  if (!match) {
+    delta = pen;
+    note = b.id === 'O' ? 'O needs odd net' : b.id === 'E' ? 'E needs even net' : 'Wrong net';
+    pl.combo = 0;
+  } else {
+    valid = true;
+    const base = direct ? Math.ceil(n / 2) : n;
+    pl.combo++;
+    if (pl.combo > pl.maxCombo) pl.maxCombo = pl.combo;
+    const bonus = pl.combo - 1;
+    delta = base + bonus;
+    const parts = [];
+    if (direct) parts.push('Direct');
+    if (b.id === 'O') parts.push('Odd');
+    else if (b.id === 'E') parts.push('Even');
+    if (bonus > 0) parts.push(`${pl.combo}× combo +${bonus}`);
+    note = parts.join(' · ');
+  }
   pl.score = Math.max(0, pl.score + delta);
   if (valid) { pl.legalPots++; if (sh) sh.legalPots++; } else { pl.penalties++; if (sh) sh.penalties++; }
   S.floaters.push({
@@ -265,13 +275,16 @@ export function resolveTurn() {
   const sh = S.shot;
   S.shot = null;
   S.phase = 'ready';
+  if (sh) {
+    const pl = S.players[sh.player];
+    if (sh.legalPots === 0 || sh.penalties > 0) pl.combo = 0;
+  }
   if (S.respawn) respawnFouls();
   if (remaining() === 0) { hooks.onEnd(); return; }
   if (S.mode !== 'single' && sh) {
     if (sh.legalPots > 0 && sh.penalties === 0) toast('Clean pot — shoot again!', S.cur);
     else { S.cur = 1 - S.cur; toast(`Player ${S.cur + 1}'s turn`, S.cur); }
   }
-  if (remaining() === 1) toast('Final ball — bank it off a wall!', S.cur, 2.6, 60);
   hooks.onHUD();
 }
 

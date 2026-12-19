@@ -1,7 +1,7 @@
 # Game Design Document (GDD): OctaPool
 
 ## 1. High Concept
-**OctaPool** is a physics-based billiards puzzle/arcade game played on a regular **octagonal table** with eight corner pockets numbered **1–8**. Built with a **smoothly polished wooden surface and walls**, it features **no cue ball**: players shoot any ball into another to trigger indirect caroms and combos. Matching balls to their numbered pockets—or routing the wildcard **O (Odd)** and **E (Even)** balls into high-value pockets—builds the score, while wrong-pocket drops carry a ceiling-rounded half-value penalty.
+**OctaPool** is a physics-based billiards puzzle/arcade game played on a regular **octagonal table** with eight corner pockets numbered **1–8**. Built with a **smoothly polished wooden surface and walls**, it features **no cue ball**: players shoot any ball on the table—either directly into its matching pocket for half points (rounded up) or indirectly via caroms and chain reactions for full points. Chaining consecutive legal pots builds a **combo bonus**, while mismatched-net drops carry a ceiling-rounded half-value penalty.
 
 ---
 
@@ -22,40 +22,46 @@
 
 ## 3. Rules & Shot Mechanics
 
-### Standard Play (2+ Balls Remaining)
+### Standard Play
 1. On any turn, the player selects **any ball currently on the table** to shoot (pull-back slingshot or drag).
 2. The chosen ball is the **striker**; all other balls are potential **target balls**.
-3. **Indirect-Hit Rule:** You **cannot** directly pot the ball you shoot. A legal pot only counts if the target ball was struck **indirectly** (hit by the striker ball or part of a chain reaction).
-4. **Wall-First Shots Are Legal:** The striker ball may bounce off one or more wooden walls *before* making contact with a target ball (cushion caroms / kick shots).
-5. **Illegal Pot:** If the striker ball enters a pocket directly—either straight in or after bouncing off walls without hitting another ball first—it counts as an illegal pot and triggers the wrong-net penalty (`−⌈M/2⌉`).
-6. **Striker Rebound Pot:** If the striker ball first makes contact with at least one other ball and *then* drops into a net (e.g., it caroms off a target ball into a pocket), it is **not** an illegal pot. It is scored normally like any other ball: **+N / + Net #** if it enters a matching net, or the wrong-net penalty **−⌈M/2⌉** if it enters a non-matching net.
+3. **Direct Pot (Legal, Half Points):** You may shoot the striker ball directly into its matching net (straight in or off walls without touching another ball). It is legal and scores **half of the net number, rounded up (`+⌈N/2⌉`)**.
+4. **Indirect Pot (Full Points):** Any target ball knocked into its matching net—or the striker ball after first making contact with at least one other ball (**striker rebound**)—scores the **full net number (`+N`)**.
+5. **Wall-First Shots Are Legal:** The striker ball may bounce off one or more wooden walls before hitting another ball or dropping into a matching net.
+6. **Only Illegal Pot (Wrong Net):** The **only** illegal pot is any ball entering a **mismatched net** (wrong number, `O` into an even net, or `E` into an odd net). It incurs the wrong-net penalty (`−⌈M/2⌉`) and resets the player's combo.
+7. **Final Ball:** With no special wall-bounce requirement, the final remaining ball can simply be potted directly into its matching net for **`+⌈N/2⌉`** (plus any active combo bonus).
 
-### Final Ball Exception (1 Ball Remaining)
-* This is the **only** exception to the indirect-hit rule.
-* The final remaining ball may be shot directly, **provided it bounces off at least one wall** before entering a net.
-* Potting the final ball straight in without a wall bounce is an **illegal pot** and triggers the penalty (`−⌈M/2⌉`).
+### Combo System
+* Scoring consecutively without a dry shot (miss) or wrong-net foul builds an **N-combo**.
+* An **N-combo** adds a bonus of **`+(N − 1)`** to that pot's score:
+  * 1st score: **+0** bonus (`1×`)
+  * 2nd consecutive score: **+1** bonus (`2×`)
+  * 3rd consecutive score: **+2** bonus (`3×`)
+  * …Nth consecutive score: **+(N − 1)** bonus (`N×`)
+* Multiple legal pots in the same shot each increment the combo in order.
+* A **wrong-net foul** resets the combo to `0` immediately; a **miss** (a shot with zero legal pots) or a turn ending with any foul resets the combo to `0` when the turn resolves.
 
 ### Aiming & Controls
 * **Mouse / Touch:** Click/tap and hold any ball → drag backward to set power and aim angle → release to shoot.
-* **Aim Preview Line:** Short dashed trajectory for the striker ball and a subtle ghost-ball impact indicator on the first ball or wall it will hit.
+* **Aim Preview Line:** Dashed trajectory for the striker ball with a ghost-ball impact indicator on the first ball or wall it will hit. Aiming directly into a pocket highlights it green (`DIRECT +⌈N/2⌉`) if it matches, or red (`FOUL`) if mismatched.
 
 ---
 
 ## 4. Scoring System
 
-| Event | Net Condition | Score Change | Example |
+| Event | Net Condition | Base Score | Example |
 | :--- | :--- | :--- | :--- |
-| **Valid Pot (1–8)** | Ball `N` enters Net `N` | **+ N** | Ball 6 in Net 6 → **+6** |
-| **Valid Pot (O)** | Ball `O` enters Odd Net (1, 3, 5, 7) | **+ Net #** | Ball O in Net 7 → **+7** (max) |
-| **Valid Pot (E)** | Ball `E` enters Even Net (2, 4, 6, 8) | **+ Net #** | Ball E in Net 8 → **+8** (max) |
-| **Wrong Net (1–8)** | Ball `N` enters Net `M` (where `M ≠ N`) | **− ⌈ M / 2 ⌉** | Ball 3 in Net 5 → −⌈2.5⌉ = **−3** |
-| **Wrong Net (O)** | Ball `O` enters Even Net `M` | **− ⌈ M / 2 ⌉** | Ball O in Net 4 → −⌈2.0⌉ = **−2** |
-| **Wrong Net (E)** | Ball `E` enters Odd Net `M` | **− ⌈ M / 2 ⌉** | Ball E in Net 7 → −⌈3.5⌉ = **−4** |
-| **Illegal Pot (Direct Striker / No Wall on Last Ball)** | Shot ball enters Net `M` illegally | **− ⌈ M / 2 ⌉** | Treated as a wrong-net foul |
-| **Striker Rebound Pot** | Shot ball hits another ball first, then enters Net `M` | Scored normally (valid **+** or wrong-net **−⌈M/2⌉**) | Ball 4 shot, caroms off Ball 2 into Net 4 → **+4** |
+| **Indirect Pot (1–8)** | Ball `N` enters Net `N` (struck indirectly or striker rebound) | **+ N** | Ball 6 in Net 6 → **+6** |
+| **Indirect Pot (O)** | Ball `O` enters Odd Net (1, 3, 5, 7) indirectly | **+ Net #** | Ball O in Net 7 → **+7** |
+| **Indirect Pot (E)** | Ball `E` enters Even Net (2, 4, 6, 8) indirectly | **+ Net #** | Ball E in Net 8 → **+8** |
+| **Direct Pot (1–8 / O / E)** | Striker enters its own matching Net `N` without hitting another ball | **+ ⌈ N / 2 ⌉** | Ball 5 direct into Net 5 → **+3**; Ball 6 direct into Net 6 → **+3** |
+| **N-Combo Bonus** | Nth consecutive legal pot (no miss or foul in between) | **+ (N − 1)** | 2nd pot **+1**, 3rd pot **+2**, 4th pot **+3** |
+| **Wrong Net (1–8)** | Ball `N` enters Net `M` (where `M ≠ N`) | **− ⌈ M / 2 ⌉** | Ball 3 in Net 5 → −⌈2.5⌉ = **−3** (resets combo) |
+| **Wrong Net (O)** | Ball `O` enters Even Net `M` | **− ⌈ M / 2 ⌉** | Ball O in Net 4 → −⌈2.0⌉ = **−2** (resets combo) |
+| **Wrong Net (E)** | Ball `E` enters Odd Net `M` | **− ⌈ M / 2 ⌉** | Ball E in Net 7 → −⌈3.5⌉ = **−4** (resets combo) |
 
 * **Score Floor:** Score is clamped at **`0`** minimum (`score = Math.max(0, score + delta)`). No negative scores.
-* **Theoretical Maximum Score:** `1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 7 (O) + 8 (E) = 51` points.
+* **Theoretical Maximum Score:** `51` base (`1+2+3+4+5+6+7+8 + 7(O) + 8(E)`) + `45` combo bonus (`0+1+2+3+4+5+6+7+8+9` for a 10-combo) = **`96`** points.
 
 ---
 
@@ -67,21 +73,20 @@
    * Evaluate every ball netted during that turn:
      * Apply valid score additions or wrong-net deductions immediately with floating `+N` / `-M` feedback over the pocket.
      * Netted balls stay off the table.
-3. **Game End:** The match ends once all **10 balls** have been netted (either legally or via penalty). There is no dead-end state at 1 ball remaining thanks to the mandatory wall-bounce rule.
+3. **Game End:** The match ends once all **10 balls** have been netted (either legally or via wrong-net penalty).
 
 ### Optional Toggle: "Respawn Foul Balls"
 For players who want every single ball available to be pocketed properly.
 * **Setting:** An ON/OFF toggle on the main menu (default **OFF**), remembered in the browser. It applies to all modes (Single Player and both Two-Player layouts). It is locked in when a game starts; changing it mid-game takes effect from the next game.
-* **Foul Ball:** Any ball whose pot incurred a penalty: a wrong-net pot, an illegal direct striker pot, or a final ball potted without a wall bounce.
-* **Penalty Still Applies:** The `−⌈M/2⌉` deduction (and, in Two-Player, the turn switch) happens exactly as in standard rules.
+* **Foul Ball:** Any ball potted into a mismatched (wrong) net.
+* **Penalty Still Applies:** The `−⌈M/2⌉` deduction, combo reset, and (in Two-Player) turn switch happen exactly as in standard rules.
 * **Respawn Timing:** Foul balls stay off the table until the turn resolves (all balls at rest). They then reappear together, with a short fade-in.
 * **Respawn Placement:**
   * **1 foul ball:** placed on the **centre** of the table.
   * **2 foul balls:** placed on **both sides of the centre**, side by side horizontally.
   * **3+ foul balls:** placed evenly in a **circle around the centre**, with the radius sized so the balls don't overlap.
   * **Occupied spot:** resting balls on the table are never moved. For **1** foul ball, if the centre is occupied it goes to the **nearest free spot** to the centre. For **2+** foul balls, the formation first tries rotating slightly or expanding its radius around the centre so the symmetric pair or circle clears any resting balls inside or on the ring; if the middle is too crowded for a clean ring, each ball falls back to the **nearest free spot** to its target.
-* **Game End (Toggle ON):** The game ends only when **all 10 balls have been potted legally**. Fouled balls keep returning, so the maximum of **51** is always reachable.
-* **Final Ball (Toggle ON):** If the last ball on the table is fouled, it respawns at the centre and stays the final ball, so the wall-bounce rule still applies.
+* **Game End (Toggle ON):** The game ends only when **all 10 balls have been potted legally**. Fouled balls keep returning until potted into matching nets.
 * **Leaderboards:** Single Player personal bests are kept **separately** for Standard and Respawn runs, so the two rule sets aren't mixed in one ranking.
 
 ---
@@ -104,11 +109,11 @@ For players who want every single ball available to be pocketed properly.
 ## 7. Game Modes
 
 ### Single Player Mode (Time & Score Attack)
-* **Objective:** Pot all 10 balls while maximizing score (up to **51**) and minimizing total completion time.
-* **Timer:** Starts on the player's **first shot release** and stops when the final (10th) ball comes to rest in a pocket.
+* **Objective:** Pot all 10 balls while maximizing score (up to **96**) and minimizing total completion time.
+* **Timer:** Starts on the player's **first shot release**, pauses when the menu is open or the tab is hidden, and stops when the final (10th) ball is potted legally.
 * **Personal Best Ranking:** Saved locally in the browser (`localStorage`).
-  * **Primary Sort:** Higher Score (`0–51`).
-  * **Tie-Breaker:** Faster Completion Time (e.g., `51 pts in 01:18.4` beats `51 pts in 01:24.9`).
+  * **Primary Sort:** Higher Score (`0–96`).
+  * **Tie-Breaker:** Faster Completion Time (e.g., `72 pts in 01:18.4` beats `72 pts in 01:24.9`).
   * **UI Display:** Top 5–10 personal best runs showing Rank, Score, Time, Shots Taken, and Date.
 
 ### Two-Player Mode (Competitive)
@@ -120,5 +125,5 @@ Players choose between two local layout options before starting:
 * A player **keeps their turn** as long as they legally pot at least one ball with **no penalty** on that shot.
 * The turn **switches to the opponent** at the end of the turn (once all balls stop moving) if **either** condition occurs:
   1. **No ball was potted** on the shot, **or**
-  2. The player incurred **any penalty** (wrong net pot, direct striker pot, or potting the final ball without a wall bounce)—*even if they also legally potted another ball on the same shot*.
+  2. The player incurred **any wrong-net penalty**—*even if they also legally potted another ball on the same shot*.
 * **Match End & Winner:** The match ends once all 10 balls are netted. Higher score wins (tie-breaker: fewer penalties committed, or higher number of legal pots).

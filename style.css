@@ -43,6 +43,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 .stat { display: flex; flex-direction: column; align-items: center; min-width: 56px; }
 .stat label, .pbox label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .stat b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--gold); text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.stat.combo b { color: #7dffa0; }
 .pbox {
   display: flex; flex-direction: column; align-items: center;
   padding: 4px 14px; border-radius: 12px; min-width: 96px;

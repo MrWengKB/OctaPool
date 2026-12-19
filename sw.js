@@ -1,5 +1,5 @@
 // OctaPool — Service Worker for offline PWA play
-const CACHE = 'octapool-v1.10';
+const CACHE = 'octapool-v1.11';
 const ASSETS = [
   './',
   './index.html',
