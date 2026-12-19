@@ -7,9 +7,17 @@ No framework, no build step, no dependencies. Static files served by Caddy.
 
 | File | Purpose |
 | :--- | :--- |
-| `index.html` | Page shell: top/bottom HUD containers, canvas stage, overlay panels (menu, two-player mode select, personal bests, how to play, game over). |
-| `style.css` | Walnut/brass theme, HUD layout (with a `.flip` class for the rotated Face-to-Face HUD), overlay panels, responsive tweaks under 520 px. |
-| `game.js` | The whole game in one IIFE: geometry, physics, rules/scoring, rendering, input, audio, HUD, persistence. |
+| `index.html` | Page shell: PWA manifest & Apple touch icon tags, top/bottom HUD containers, canvas stage, overlay panels, ES module entry (`js/main.js`). |
+| `style.css` | Walnut/brass theme, pill HUD layout (with `.flip` for rotated Face-to-Face HUD), overlay panels, responsive tweaks under 520 px. |
+| `js/config.js` | Constants, colors, inline SVG icons, octagon geometry, and pure math/formatting utilities. |
+| `js/state.js` | Shared mutable game state `S`, viewport `view`, and state helpers (`remaining`, `pendingRespawns`, `curTime`, `toast`). |
+| `js/audio.js` | Procedural WebAudio sound effects with speed scaling and 30 ms per-channel throttling. |
+| `js/storage.js` | `localStorage` persistence for Standard & Respawn leaderboards and mute/respawn preferences. |
+| `js/physics.js` | Fixed-timestep 2D physics solver, rules/scoring, Respawn Foul Balls ring/fallback placement, and aim raycast. |
+| `js/render.js` | Offscreen wooden table cache, phenolic-resin ball renderer, aiming overlay with target-net glow, impact ripples, floaters, and toasts. |
+| `js/ui.js` | HUD rendering, overlay panels, game-over summary, and game lifecycle (`startGame`, `endGame`). |
+| `js/main.js` | Canvas `resize()` + `ResizeObserver`, `requestAnimationFrame` loop, pointer/keyboard/click handlers, and service worker registration. |
+| `manifest.webmanifest`, `sw.js`, `favicon.svg`, `icons/` | Progressive Web App manifest, network-first offline service worker, SVG favicon, Apple touch icon (180×180), and Android/maskable PNG icons (192, 512). |
 
 ## 2. Coordinate System & Geometry
 - Logical units are centred on the table at `(0,0)`. The playing octagon's circumradius is `R = 400`, so the apothem is `R·cos 22.5° ≈ 369.6`.
@@ -136,3 +144,4 @@ The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrweng
 - **v1.0.1:** clarified the striker-rebound rule in the GDD (§3.6 and the scoring table). Rewrote the README as a game introduction with features and rules. Added this document.
 - **v1.1:** optional **Respawn Foul Balls** toggle (GDD §5). Fouled balls return to the centre, either side of it, or a circle around it, with a nearest-free-spot fallback. Separate Respawn leaderboard, HUD tag, fade-in animation.
 - **v1.2:** visual polish pass. Increased ball radius (`15 → 21`) with proportional pocket mouths (`1.72 r`), capture radius (`1.48 r`), and rails (`72`); added 3D phenolic-resin ball shading with warm wood bounce light, overhead lamp shadows, and gold-trimmed `O`/`E` bands; added inner rail cast shadow, subtle brass marquetry + center medallion, brushed-brass pocket collars, larger recessed pocket medallions, pulsing target-pocket highlight while aiming, impact ripples, and a dark-walnut pill HUD with inline SVG icons.
+- **v1.3:** split `game.js` into 8 native ES modules under `js/` (`config`, `state`, `audio`, `storage`, `physics`, `render`, `ui`, `main`); added `favicon.svg`, PWA `manifest.webmanifest`, offline `sw.js`, and generated `icons/` (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`).
