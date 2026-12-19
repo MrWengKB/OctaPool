@@ -4,7 +4,7 @@ import {
   ROLL_DECEL, SLOW_SPEED, SLOW_DECEL, MAX_SPEED, MAX_DRAG, MIN_DRAG,
   APOTHEM, pockets, walls, edgeNormals, closestOnSeg, shuffle
 } from './config.js';
-import { S, remaining, pendingRespawns, toast } from './state.js';
+import { S, view, remaining, pendingRespawns, startTimer, stopTimer, toast } from './state.js';
 import { snd } from './audio.js';
 
 let hooks = { onHUD: () => {}, onEnd: () => {} };
@@ -55,44 +55,52 @@ export function physicsStep(dt) {
   const bs = S.balls.filter(b => b.on);
   for (const b of bs) { b.x += b.vx * dt; b.y += b.vy * dt; }
 
-  // ball-ball collisions
+  // multi-pass collision relaxation (reduces overlap & improves multi-ball clusters)
   const minD = 2 * BALL_R, minD2 = minD * minD;
-  for (let i = 0; i < bs.length; i++) {
-    const a = bs[i];
-    for (let j = i + 1; j < bs.length; j++) {
-      const b = bs[j];
-      const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
-      if (d2 >= minD2) continue;
-      const d = Math.sqrt(d2) || 1e-6;
-      const nx = d2 ? dx / d : 1, ny = d2 ? dy / d : 0;
-      const overlap = (minD - d) / 2;
-      a.x -= nx * overlap; a.y -= ny * overlap;
-      b.x += nx * overlap; b.y += ny * overlap;
-      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-      if (rv < 0) {
-        const jImp = -(1 + BALL_E) * rv / 2;
-        a.vx -= jImp * nx; a.vy -= jImp * ny;
-        b.vx += jImp * nx; b.vy += jImp * ny;
-        onBallHit(a, b, -rv);
+  const wallR2 = BALL_R * BALL_R;
+  for (let iter = 0; iter < 3; iter++) {
+    let any = false;
+    // ball-ball collisions
+    for (let i = 0; i < bs.length; i++) {
+      const a = bs[i];
+      for (let j = i + 1; j < bs.length; j++) {
+        const b = bs[j];
+        const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+        if (d2 >= minD2) continue;
+        any = true;
+        const d = Math.sqrt(d2) || 1e-6;
+        const nx = d2 ? dx / d : 1, ny = d2 ? dy / d : 0;
+        const overlap = (minD - d) / 2;
+        a.x -= nx * overlap; a.y -= ny * overlap;
+        b.x += nx * overlap; b.y += ny * overlap;
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rv < 0) {
+          const jImp = -(1 + BALL_E) * rv / 2;
+          a.vx -= jImp * nx; a.vy -= jImp * ny;
+          b.vx += jImp * nx; b.vy += jImp * ny;
+          onBallHit(a, b, -rv);
+        }
       }
     }
-  }
 
-  // walls (segments with rounded jaw ends)
-  for (const b of bs) {
-    for (const w of walls) {
-      const c = closestOnSeg(w, b.x, b.y);
-      const dx = b.x - c.x, dy = b.y - c.y, d2 = dx * dx + dy * dy;
-      if (d2 >= BALL_R * BALL_R || d2 === 0) continue;
-      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
-      b.x += nx * (BALL_R - d); b.y += ny * (BALL_R - d);
-      const vn = b.vx * nx + b.vy * ny;
-      if (vn < 0) {
-        b.vx -= (1 + WALL_E) * vn * nx;
-        b.vy -= (1 + WALL_E) * vn * ny;
-        onWallHit(b, -vn, c.x, c.y);
+    // walls (segments with rounded jaw ends)
+    for (const b of bs) {
+      for (const w of walls) {
+        const c = closestOnSeg(w, b.x, b.y);
+        const dx = b.x - c.x, dy = b.y - c.y, d2 = dx * dx + dy * dy;
+        if (d2 >= wallR2 || d2 === 0) continue;
+        any = true;
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+        b.x += nx * (BALL_R - d); b.y += ny * (BALL_R - d);
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          b.vx -= (1 + WALL_E) * vn * nx;
+          b.vy -= (1 + WALL_E) * vn * ny;
+          onWallHit(b, -vn, c.x, c.y);
+        }
       }
     }
+    if (!any) break;
   }
 
   // friction: low linear damping + light rolling friction, firmer at crawl speed
@@ -170,12 +178,12 @@ export function potBall(b, p) {
     b.respawnPending = true;
     if (note) S.floaters[S.floaters.length - 1].sub = note + ' · respawns';
   }
-  if (remaining() === 0 && !pendingRespawns() && !S.tEnd) S.tEnd = performance.now();
+  if (remaining() === 0 && !pendingRespawns() && !S.tDone) stopTimer();
   hooks.onHUD();
 }
 
 export function shoot(b, vx, vy) {
-  if (!S.tStart) S.tStart = performance.now();
+  startTimer();
   S.shots++;
   S.players[S.cur].shots++;
   S.shot = { striker: b, startCount: remaining(), hitBall: false, wallHits: 0, legalPots: 0, penalties: 0, player: S.cur };
@@ -267,28 +275,100 @@ export function resolveTurn() {
   hooks.onHUD();
 }
 
-// ---- aim prediction ----
+// ---- analytic aim prediction ----
+function rayCircle(ox, oy, dx, dy, cx, cy, r) {
+  const fx = cx - ox, fy = cy - oy;
+  const proj = fx * dx + fy * dy;
+  if (proj <= 0) return -1;
+  const d2 = fx * fx + fy * fy - proj * proj;
+  const r2 = r * r;
+  if (d2 >= r2) return -1;
+  const t = proj - Math.sqrt(r2 - d2);
+  return t >= 0 ? t : -1;
+}
+
 export function predict(b, dx, dy) {
-  const others = S.balls.filter(o => o.on && o !== b);
-  const md2 = 4 * BALL_R * BALL_R, br2 = BALL_R * BALL_R, cr2 = CAPTURE_R * CAPTURE_R;
-  for (let t = 0; t < 1200; t += 2) {
-    const x = b.x + dx * t, y = b.y + dy * t;
-    for (const o of others) if ((o.x - x) ** 2 + (o.y - y) ** 2 < md2) return { type: 'ball', x, y, o };
-    for (const p of pockets) if ((p.x - x) ** 2 + (p.y - y) ** 2 < cr2) return { type: 'pocket', x, y, p };
-    for (const w of walls) {
-      const c = closestOnSeg(w, x, y);
-      const d2 = (c.x - x) ** 2 + (c.y - y) ** 2;
-      if (d2 < br2) { const d = Math.sqrt(d2) || 1; return { type: 'wall', x, y, nx: (x - c.x) / d, ny: (y - c.y) / d }; }
+  const ox = b.x, oy = b.y;
+  let bestT = 1200;
+  let best = null;
+
+  // 1. other balls (swept circle of radius 2*BALL_R)
+  for (const o of S.balls) {
+    if (!o.on || o === b) continue;
+    const t = rayCircle(ox, oy, dx, dy, o.x, o.y, 2 * BALL_R);
+    if (t >= 0 && t < bestT) {
+      bestT = t;
+      best = { type: 'ball', x: ox + dx * t, y: oy + dy * t, o };
     }
   }
-  return null;
+
+  // 2. pockets (capture circle)
+  for (const p of pockets) {
+    const t = rayCircle(ox, oy, dx, dy, p.x, p.y, CAPTURE_R);
+    if (t >= 0 && t < bestT) {
+      bestT = t;
+      best = { type: 'pocket', x: ox + dx * t, y: oy + dy * t, p };
+    }
+  }
+
+  // 3. walls (capsule: two offset segments + two rounded jaw end-caps)
+  for (const w of walls) {
+    const ex = w.bx - w.ax, ey = w.by - w.ay;
+    const len = Math.hypot(ex, ey);
+    const tx = ex / len, ty = ey / len;
+    // test both side normals of the segment
+    for (let sgn = -1; sgn <= 1; sgn += 2) {
+      const nx = -ty * sgn, ny = tx * sgn;
+      const dn = dx * nx + dy * ny;
+      if (dn >= -1e-9) continue;
+      const dist = (ox - w.ax) * nx + (oy - w.ay) * ny;
+      const t = (BALL_R - dist) / dn;
+      if (t >= 0 && t < bestT) {
+        const hx = ox + dx * t, hy = oy + dy * t;
+        const s = (hx - w.ax) * tx + (hy - w.ay) * ty;
+        if (s >= 0 && s <= len) {
+          bestT = t;
+          best = { type: 'wall', x: hx, y: hy, nx, ny };
+        }
+      }
+    }
+    // rounded jaw endpoints
+    for (const [cx, cy] of [[w.ax, w.ay], [w.bx, w.by]]) {
+      const t = rayCircle(ox, oy, dx, dy, cx, cy, BALL_R);
+      if (t >= 0 && t < bestT) {
+        const hx = ox + dx * t, hy = oy + dy * t;
+        const nd = Math.hypot(hx - cx, hy - cy) || 1;
+        bestT = t;
+        best = { type: 'wall', x: hx, y: hy, nx: (hx - cx) / nd, ny: (hy - cy) / nd };
+      }
+    }
+  }
+
+  return best;
+}
+
+function edgeDragLimit(bx, by, ux, uy) {
+  if (!view.w || !view.h || !view.scale) return MAX_DRAG;
+  const pad = 16;
+  const minX = -view.cx / view.scale + pad;
+  const maxX = (view.w - view.cx) / view.scale - pad;
+  const minY = -view.cy / view.scale + pad;
+  const maxY = (view.h - view.cy) / view.scale - pad;
+  let avail = MAX_DRAG;
+  if (ux > 1e-6) avail = Math.min(avail, (maxX - bx) / ux);
+  else if (ux < -1e-6) avail = Math.min(avail, (minX - bx) / ux);
+  if (uy > 1e-6) avail = Math.min(avail, (maxY - by) / uy);
+  else if (uy < -1e-6) avail = Math.min(avail, (minY - by) / uy);
+  return Math.max(BALL_R * 2.2, Math.min(MAX_DRAG, avail));
 }
 
 export function aimVector() {
   const a = S.aim;
   if (!a) return null;
   const dx = a.ball.x - a.px, dy = a.ball.y - a.py, len = Math.hypot(dx, dy);
-  if (len < MIN_DRAG) return { len, power: 0 };
-  const power = Math.min(len, MAX_DRAG) / MAX_DRAG;
-  return { dx: dx / len, dy: dy / len, len, power };
+  if (len < MIN_DRAG) return { len, power: 0, effMaxDrag: MAX_DRAG };
+  const ndx = dx / len, ndy = dy / len;
+  const effMaxDrag = edgeDragLimit(a.ball.x, a.ball.y, -ndx, -ndy);
+  const power = Math.min(len, effMaxDrag) / effMaxDrag;
+  return { dx: ndx, dy: ndy, len, power, effMaxDrag };
 }

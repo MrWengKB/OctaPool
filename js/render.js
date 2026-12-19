@@ -283,7 +283,7 @@ function drawAim(g) {
   }
 
   const pColor = `hsl(${118 - 118 * v.power},88%,56%)`;
-  const pullLen = Math.min(v.len, MAX_DRAG);
+  const pullLen = Math.min(v.len, v.effMaxDrag || MAX_DRAG);
   const hx = b.x - v.dx * pullLen, hy = b.y - v.dy * pullLen;
   const bandG = g.createLinearGradient(b.x, b.y, hx, hy);
   bandG.addColorStop(0, 'rgba(255,245,220,.15)');

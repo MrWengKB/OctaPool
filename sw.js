@@ -1,5 +1,5 @@
 // OctaPool — Service Worker for offline PWA play
-const CACHE = 'octapool-v1.9';
+const CACHE = 'octapool-v1.10';
 const ASSETS = [
   './',
   './index.html',
@@ -47,6 +47,10 @@ self.addEventListener('fetch', e => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(e.request, { ignoreSearch: true }).then(r =>
+          r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())
+        )
+      )
   );
 });

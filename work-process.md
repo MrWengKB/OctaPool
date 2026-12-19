@@ -10,23 +10,24 @@ No framework, no build step, no dependencies. Static files served by Caddy.
 | `index.html` | Page shell: PWA manifest & Apple touch icon tags, top/bottom HUD containers, canvas stage, overlay panels, ES module entry (`js/main.js`). |
 | `style.css` | Walnut/brass theme, pill HUD layout (with `.flip` for rotated Face-to-Face HUD), overlay panels, responsive tweaks under 520 px. |
 | `js/config.js` | Constants, colors, inline SVG icons, octagon geometry, and pure math/formatting utilities. |
-| `js/state.js` | Shared mutable game state `S`, viewport `view`, and state helpers (`remaining`, `pendingRespawns`, `curTime`, `toast`). |
+| `js/state.js` | Shared mutable game state `S`, viewport `view`, pauseable timer helpers (`startTimer`, `pauseTimer`, `stopTimer`, `resetTimer`, `curTime`), and state helpers (`remaining`, `pendingRespawns`, `toast`). |
 | `js/audio.js` | Procedural WebAudio sound effects with speed scaling and 30 ms per-channel throttling. |
 | `js/storage.js` | `localStorage` persistence for Standard & Respawn leaderboards and mute/respawn preferences. |
-| `js/physics.js` | Fixed-timestep 2D physics solver, rules/scoring, Respawn Foul Balls ring/fallback placement, and aim raycast. |
+| `js/physics.js` | Fixed-timestep 2D physics solver (with 3-pass collision relaxation), rules/scoring, Respawn Foul Balls ring/fallback placement, analytic aim raycast, and edge-drag assist. |
 | `js/render.js` | Offscreen wooden table cache, phenolic-resin ball renderer, aiming overlay with target-net glow, impact ripples, floaters, and toasts. |
 | `js/ui.js` | HUD rendering, overlay panels, game-over summary, and game lifecycle (`startGame`, `endGame`). |
-| `js/main.js` | Canvas `resize()` + `ResizeObserver`, `requestAnimationFrame` loop, pointer/keyboard/click handlers, and service worker registration. |
-| `manifest.webmanifest`, `sw.js`, `favicon.png`, `apple-touch-icon.png`, `icon-*.png` | Progressive Web App manifest, network-first offline service worker, favicon, Apple touch icon (180×180), and Android/maskable PNG icons (192, 512) at the repo root. |
+| `js/main.js` | Canvas `resize()` + `ResizeObserver`, on-demand `requestAnimationFrame` loop, pointer/keyboard/visibility handlers, and service worker registration. |
+| `tests/rules.test.mjs` | Zero-dependency Node unit test suite (`node --test`) covering scoring, striker/final-ball rules, turn switching, respawn placement, pauseable timer, analytic aim, edge-drag assist, and multi-ball collisions. |
+| `manifest.webmanifest`, `sw.js`, `favicon.ico`, `favicon.png`, `apple-touch-icon.png`, `icon-*.png` | Progressive Web App manifest, network-first offline service worker (`ignoreSearch: true`), multi-size favicon, Apple touch icon (180×180), and Android/maskable PNG icons (192, 512) at the repo root. |
 
 ## 2. Coordinate System & Geometry
 - Logical units are centred on the table at `(0,0)`. The playing octagon's circumradius is `R = 400`, so the apothem is `R·cos 22.5° ≈ 369.6`.
-- The view scales to fit: `scale = min(stageW, stageH) / (2 × 445)`. Canvas pixels are multiplied by `devicePixelRatio` (capped at 2.5) for sharp rendering.
+- The view scales to fit: `scale = min(stageW, stageH) / (2 × 508)`. Canvas pixels are multiplied by `devicePixelRatio` (capped at 2.5) for sharp rendering.
 - The vertices sit at angles `−112.5° + 45°·k`, which gives a flat top edge. **Pocket `k+1` sits on vertex `k`**, numbered clockwise starting at the top-left.
-- **Walls** are the 8 edges, shortened by `POCKET_GAP = 1.8 r` at each end. The gap between two shortened walls forms the pocket mouth (about 3.3 r wide, forgiving). Collision is circle-vs-segment with closest-point clamping, so wall ends behave as round **jaw** points and produce natural rebounds around the 135° corners.
-- **Pocket capture:** a ball is potted when its centre comes within `CAPTURE_R = 1.5 r` of the vertex. Geometry check: any ball centre that can pass through the mouth lies within about 0.95 r of the vertex, so it is always captured.
+- **Walls** are the 8 edges, shortened by `POCKET_GAP = 1.62 r` at each end. The gap between two shortened walls forms the pocket mouth. Collision is circle-vs-segment with closest-point clamping, so wall ends behave as round **jaw** points and produce natural rebounds around the 135° corners.
+- **Pocket capture:** a ball is potted when its centre comes within `CAPTURE_R = 1.44 r` of the vertex.
 - **Escape safety net:** if numerical error ever pushes a ball centre beyond `apothem + 1.6 r` along any edge normal, it is potted into the nearest pocket.
-- Ball radius `r = 15`. Rail thickness is 60, which leaves room for the pocket number badges.
+- Ball radius `r = 26`. Rail thickness is `84`, which leaves room for the large recessed pocket number medallions (`r = 22`).
 
 ## 3. Physics
 Custom 2D solver with all balls treated as equal mass and zero gravity.
@@ -40,9 +41,9 @@ Custom 2D solver with all balls treated as equal mass and zero gravity.
 | Rolling friction | `18 u/s²` constant | — |
 | Final-roll friction | extra `60 u/s²` below `28 u/s` | gentle settle |
 | Stop threshold | `3.5 u/s` → velocity zeroed | low |
-| Max shot speed | `1400 u/s` | — |
+| Max shot speed | `1520 u/s` | — |
 
-Order of each step: integrate positions → ball-ball collisions → wall collisions → friction → pocket/escape checks.
+Order of each step: integrate positions → 3-pass collision relaxation (ball-ball + wall collisions, early-exiting when no contacts occur) → friction → pocket/escape checks.
 
 - **Ball-ball collisions:** the overlap is split evenly between the two balls. If they are approaching (`rv < 0`), an impulse `j = −(1+e)·rv/2` is applied along the contact normal.
 - **Wall collisions:** the ball is pushed out along the normal, and the normal velocity is reflected with the wall restitution value.
@@ -65,7 +66,7 @@ Each shot creates a record:
 - **Turn resolution:** this runs once every ball has stopped and every pocket-drop animation (0.28 s) has finished.
   - In two-player modes, the turn is kept only if `legalPots > 0 && penalties === 0`; otherwise it switches.
   - A toast appears when one ball is left, reminding the player about the wall-bounce rule.
-- **Timer:** starts on the first shot release (`performance.now()`) and stops the moment the 10th ball is potted.
+- **Timer:** starts on the first shot release, pauses automatically whenever the menu/overlay opens or the tab is backgrounded (`visibilitychange`), and stops permanently the moment the last ball is potted legally.
 
 ### Respawn Foul Balls (optional toggle)
 - **Settings:**
@@ -99,11 +100,12 @@ Each shot creates a record:
   - edge darkening and a specular highlight.
   - Potted balls shrink and fade toward the pocket centre over 0.28 s.
 - **Aim overlay:**
-  - The prediction is a ray-march in 2-unit steps up to 1200 units, testing balls (2r), pockets (`CAPTURE_R`) and walls (r).
+  - The prediction uses exact analytic raycasts up to 1200 units: ray-circle intersections against other balls (`2r`) and pockets (`CAPTURE_R`), plus ray-capsule intersections (two offset segments + two rounded jaw end-caps of radius `r`) against all 8 walls.
   - Ball hit: a ghost ball plus the target's direction line.
-  - Wall hit: the reflected direction.
+  - Wall hit: the exact reflected direction.
   - Pocket hit: a red **FOUL** ring.
-  - A power ring around the striker shifts from green to red as power rises. Power is `min(drag, 180) / 180`, and speed is `1400 × power^1.15` for finer control at low power. Drags under 14 units cancel the shot.
+  - A power ring around the striker shifts from green to red as power rises. Standard max drag is `190` logical units (`MAX_DRAG`), with **edge-drag assist** dynamically scaling the effective max drag down to the available screen margin when pulling a ball near a viewport edge. Speed is `1520 × power^1.15` for finer control at low power. Drags under 14 units cancel the shot.
+- **On-demand rendering:** the `requestAnimationFrame` loop tracks a `dirty` flag and skips `draw()` whenever the table is idle (no moving/falling/spawning balls, no active aim, and no live floaters/toasts/ripples), keeping idle mobile GPU usage at zero.
 - **Face-to-Face mode:**
   - Pocket badges rotate so their "up" points toward the table centre, so each player reads the numbers on their side.
   - Ball labels, floaters and toasts rotate 180° when it's Player 2's turn or Player 2 scored.
@@ -126,8 +128,9 @@ Each shot creates a record:
   - The new run is highlighted on the game-over screen.
 
 ## 7. Testing
-- `node --check game.js` for syntax.
-- Headless Chrome (`--headless=new --virtual-time-budget`) with a scratch harness that starts Single Player, dispatches pointer events to fire a shot, then screenshots the canvas and reads the HUD text to confirm the shot registered. Virtual time throttles `requestAnimationFrame`, so physics speed can't be judged headlessly; feel and tuning need a real browser.
+- `node --test tests/rules.test.mjs` — zero-dependency unit test suite covering rack geometry, scoring, striker/final-ball rules, two-player turn switching, Respawn Foul Balls placement, pauseable timer, analytic aim raycast, edge-drag assist, and multi-pass collision relaxation.
+- `node --check js/*.js sw.js` for syntax checks.
+- Real browser interactive verification for touch/pointer feel and visual layout.
 
 ## 8. Deployment
 Repo `~/GitHub-repos/OctaPool` → server folder `/var/www/mrwengkb/octapool/` → https://octapool.mrwengkb.com
@@ -145,3 +148,4 @@ The Caddyfile has an `octapool.mrwengkb.com` site block (`root * /var/www/mrweng
 - **v1.1:** optional **Respawn Foul Balls** toggle (GDD §5). Fouled balls return to the centre, either side of it, or a circle around it, with a nearest-free-spot fallback. Separate Respawn leaderboard, HUD tag, fade-in animation.
 - **v1.2:** visual polish pass. Increased ball radius (`15 → 21`) with proportional pocket mouths (`1.72 r`), capture radius (`1.48 r`), and rails (`72`); added 3D phenolic-resin ball shading with warm wood bounce light, overhead lamp shadows, and gold-trimmed `O`/`E` bands; added inner rail cast shadow, subtle brass marquetry + center medallion, brushed-brass pocket collars, larger recessed pocket medallions, pulsing target-pocket highlight while aiming, impact ripples, and a dark-walnut pill HUD with inline SVG icons.
 - **v1.3:** split `game.js` into 8 native ES modules under `js/` (`config`, `state`, `audio`, `storage`, `physics`, `render`, `ui`, `main`); added `favicon.svg`, PWA `manifest.webmanifest`, offline `sw.js`, and generated `icons/` (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`).
+- **v1.4:** pauseable single-player timer (menu overlay + `visibilitychange`), on-demand canvas rendering (`dirty` flag for idle battery savings), exact analytic aim raycast (ball/pocket/capsule-wall), 3-pass collision relaxation for tight clusters, edge-drag assist near viewport boundaries, Service Worker `ignoreSearch: true` offline matching (navigate-only index fallback), Node unit test suite (`tests/rules.test.mjs`), and updated `work-process.md` constants.

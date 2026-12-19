@@ -1,6 +1,6 @@
 // OctaPool — HUD, overlay panels, game-over screen, and game lifecycle
 import { BALL_IDS, BALL_COLOR, STRIPE, SVG, fmtTime } from './config.js';
-import { S, curTime, toast } from './state.js';
+import { S, curTime, startTimer, pauseTimer, resetTimer, toast } from './state.js';
 import { saveBest, bestsTable } from './storage.js';
 import { rack } from './physics.js';
 import { invalidateTableCache } from './render.js';
@@ -10,7 +10,11 @@ const hudBottom = document.getElementById('hudBottom');
 const overlay = document.getElementById('overlay');
 
 let onResize = () => {};
-export function setUIHooks(h) { if (h.onResize) onResize = h.onResize; }
+let onDirty = () => {};
+export function setUIHooks(h) {
+  if (h.onResize) onResize = h.onResize;
+  if (h.onDirty) onDirty = h.onDirty;
+}
 
 export function renderBestsPanel() {
   document.getElementById('bestsBody').innerHTML =
@@ -26,6 +30,7 @@ export function renderRespawnToggle() {
 }
 
 export function showPanel(id) {
+  if (S.inGame && !S.tDone) pauseTimer();
   overlay.classList.remove('hidden');
   const rb = document.getElementById('resumeBtn');
   if (rb) rb.style.display = S.inGame && S.phase !== 'over' ? '' : 'none';
@@ -34,13 +39,19 @@ export function showPanel(id) {
 
 export function hideOverlay() {
   overlay.classList.add('hidden');
+  if (S.inGame && S.shots > 0 && !S.tDone) startTimer();
+  onDirty();
+}
+
+export function isOverlayHidden() {
+  return overlay.classList.contains('hidden');
 }
 
 export function showOver() {
   const body = document.getElementById('overBody');
   if (S.mode === 'single') {
     const p = S.players[0];
-    const time = (S.tEnd || performance.now()) - S.tStart;
+    const time = curTime();
     const entry = { id: Date.now() + Math.random(), score: p.score, time, shots: S.shots, date: Date.now() };
     const rank = saveBest(entry, S.respawn);
     body.innerHTML = `<h2>Table Cleared!</h2>
@@ -125,7 +136,7 @@ export function startGame(mode) {
   S.balls = rack();
   const np = S.mode === 'single' ? 1 : 2;
   S.players = Array.from({ length: np }, () => ({ score: 0, penalties: 0, legalPots: 0, shots: 0 }));
-  S.cur = 0; S.shots = 0; S.tStart = 0; S.tEnd = 0;
+  S.cur = 0; S.shots = 0; resetTimer();
   S.shot = null; S.aim = null; S.floaters = []; S.toasts = []; S.impacts = []; S.lastRank = -1;
   S.phase = 'ready';
   S.inGame = true;
@@ -133,6 +144,7 @@ export function startGame(mode) {
   invalidateTableCache();
   hideOverlay();
   renderHUD();
+  onDirty();
   requestAnimationFrame(onResize);
   if (S.mode !== 'single') toast('Player 1 to shoot', 0);
 }
@@ -140,5 +152,6 @@ export function startGame(mode) {
 export function endGame() {
   S.phase = 'over';
   renderHUD();
+  onDirty();
   setTimeout(showOver, 900);
 }

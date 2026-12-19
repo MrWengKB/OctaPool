@@ -1,15 +1,19 @@
 // OctaPool — entry point: canvas sizing, animation loop, input, and PWA registration
 import { BALL_R, STOP_SPEED, PHYS_DT, MAX_SPEED, VIEW_HALF, FALL_TIME, fmtTime } from './config.js';
-import { S, view, curTime } from './state.js';
+import { S, view, curTime, startTimer, pauseTimer } from './state.js';
 import { ensureAudio } from './audio.js';
 import { clearAllBests, toggleMuted, toggleRespawnPref } from './storage.js';
 import { setPhysicsHooks, rack, physicsStep, shoot, resolveTurn, aimVector } from './physics.js';
 import { draw, invalidateTableCache } from './render.js';
-import { setUIHooks, renderHUD, renderBestsPanel, renderRespawnToggle, showPanel, hideOverlay, startGame, endGame } from './ui.js';
+import { setUIHooks, renderHUD, renderBestsPanel, renderRespawnToggle, showPanel, hideOverlay, isOverlayHidden, startGame, endGame } from './ui.js';
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
+
+let dirty = true;
+let lastTimeText = '';
+export function markDirty() { dirty = true; }
 
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -20,20 +24,22 @@ function resize() {
   view.scale = Math.max(0.1, Math.min(r.width, r.height) / (2 * VIEW_HALF));
   view.cx = r.width / 2; view.cy = r.height / 2;
   invalidateTableCache();
+  dirty = true;
 }
 
 window.addEventListener('resize', () => requestAnimationFrame(resize));
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(stage);
 
 setPhysicsHooks({ onHUD: renderHUD, onEnd: endGame });
-setUIHooks({ onResize: resize });
+setUIHooks({ onResize: resize, onDirty: markDirty });
 
 // ---------------------------------------------------------------- loop
 let last = performance.now(), acc = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (S.phase === 'moving') {
+  const wasMoving = S.phase === 'moving';
+  if (wasMoving) {
     acc += dt;
     let steps = 0;
     while (acc >= PHYS_DT && steps < 40) { physicsStep(PHYS_DT); acc -= PHYS_DT; steps++; }
@@ -43,9 +49,14 @@ function frame(now) {
 
   let falling = false;
   for (const b of S.balls) if (b.fall && b.fall.t < FALL_TIME) { b.fall.t += dt; falling = true; }
-  for (const b of S.balls) if (b.spawnT !== undefined && b.spawnT < 0.4) b.spawnT += dt;
-  if (S.phase === 'moving' && !falling && S.balls.every(b => !b.on || (b.vx === 0 && b.vy === 0))) resolveTurn();
+  let spawning = false;
+  for (const b of S.balls) if (b.spawnT !== undefined && b.spawnT < 0.4) { b.spawnT += dt; spawning = true; }
+  if (S.phase === 'moving' && !falling && S.balls.every(b => !b.on || (b.vx === 0 && b.vy === 0))) {
+    resolveTurn();
+    dirty = true;
+  }
 
+  const hadVfx = S.floaters.length > 0 || S.toasts.length > 0 || S.impacts.length > 0;
   for (const f of S.floaters) f.t += dt;
   S.floaters = S.floaters.filter(f => f.t < f.life);
   for (const t of S.toasts) t.t += dt;
@@ -53,11 +64,17 @@ function frame(now) {
   for (const im of S.impacts) im.t += dt;
   S.impacts = S.impacts.filter(im => im.t < im.life);
 
-  draw(canvas, ctx);
+  if (dirty || wasMoving || falling || spawning || S.aim || hadVfx) {
+    draw(canvas, ctx);
+    dirty = false;
+  }
 
-  if (S.mode === 'single' && S.tStart) {
-    const el = document.getElementById('hTime');
-    if (el) el.textContent = fmtTime(curTime());
+  if (S.mode === 'single' && (S.tResume || S.tElapsed)) {
+    const text = fmtTime(curTime());
+    if (text !== lastTimeText) {
+      const el = document.getElementById('hTime');
+      if (el) { el.textContent = text; lastTimeText = text; }
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -80,6 +97,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (!best) return;
   S.aim = { ball: best, px: p.x, py: p.y, id: e.pointerId };
+  dirty = true;
   canvas.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
@@ -88,6 +106,7 @@ canvas.addEventListener('pointermove', e => {
   if (!S.aim || e.pointerId !== S.aim.id) return;
   const p = toLogical(e);
   S.aim.px = p.x; S.aim.py = p.y;
+  dirty = true;
 });
 
 canvas.addEventListener('pointerup', e => {
@@ -96,12 +115,13 @@ canvas.addEventListener('pointerup', e => {
   S.aim.px = p.x; S.aim.py = p.y;
   const v = aimVector(), b = S.aim.ball;
   S.aim = null;
+  dirty = true;
   if (!v || v.power <= 0 || S.phase !== 'ready') return;
   const speed = MAX_SPEED * Math.pow(v.power, 1.15);
   shoot(b, v.dx * speed, v.dy * speed);
 });
 
-canvas.addEventListener('pointercancel', () => { S.aim = null; });
+canvas.addEventListener('pointercancel', () => { S.aim = null; dirty = true; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 document.addEventListener('click', e => {
@@ -122,13 +142,21 @@ document.addEventListener('click', e => {
       if (confirm('Clear all personal bests?')) { clearAllBests(); renderBestsPanel(); }
       break;
     case 'again': case 'restart': startGame(); break;
-    case 'menu': S.aim = null; showPanel('pMenu'); break;
+    case 'menu': S.aim = null; dirty = true; showPanel('pMenu'); break;
     case 'mute': toggleMuted(); renderHUD(); break;
   }
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && S.aim) S.aim = null;
+  if (e.key === 'Escape' && S.aim) { S.aim = null; dirty = true; }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (S.inGame && !S.tDone) pauseTimer();
+  } else if (S.inGame && S.shots > 0 && !S.tDone && isOverlayHidden()) {
+    startTimer();
+  }
 });
 
 // ---------------------------------------------------------------- PWA
