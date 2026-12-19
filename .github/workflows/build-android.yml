@@ -1,0 +1,185 @@
+name: Build Android (APK & AAB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.5.2). Defaults to 1.5.<run_number>'
+        required: false
+        default: ''
+      version_code:
+        description: 'Integer version code. Defaults to <run_number>'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'js/**'
+      - 'icon-*.png'
+      - 'manifest.webmanifest'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Stage web assets into www/
+        run: |
+          mkdir -p www
+          cp index.html style.css manifest.webmanifest favicon.ico favicon.png apple-touch-icon.png icon-192.png icon-512.png icon-512-maskable.png www/
+          cp -r js www/
+
+      - name: Initialize Capacitor Android project
+        run: |
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 sharp
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.mrwengkb.octapool",
+            "appName": "OctaPool",
+            "webDir": "www",
+            "backgroundColor": "#1a0e06",
+            "android": {
+              "backgroundColor": "#1a0e06"
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Generate Android launcher icons from icon-512.png
+        run: |
+          node - << 'EOF'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          const path = require('path');
+
+          const res = path.join('android', 'app', 'src', 'main', 'res');
+          const launcherSizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+          const fgSizes = { mdpi: 108, hdpi: 162, xhdpi: 216, xxhdpi: 324, xxxhdpi: 432 };
+
+          (async () => {
+            for (const [dpi, size] of Object.entries(launcherSizes)) {
+              const dir = path.join(res, `mipmap-${dpi}`);
+              fs.mkdirSync(dir, { recursive: true });
+              await sharp('icon-512.png').resize(size, size).png().toFile(path.join(dir, 'ic_launcher.png'));
+              await sharp('icon-512.png').resize(size, size).png().toFile(path.join(dir, 'ic_launcher_round.png'));
+            }
+            for (const [dpi, size] of Object.entries(fgSizes)) {
+              const dir = path.join(res, `mipmap-${dpi}`);
+              await sharp('icon-512-maskable.png').resize(size, size).png().toFile(path.join(dir, 'ic_launcher_foreground.png'));
+            }
+            const bgXml = path.join(res, 'values', 'ic_launcher_background.xml');
+            if (fs.existsSync(bgXml)) {
+              fs.writeFileSync(bgXml, '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1a0e06</color>\n</resources>\n');
+            }
+          })();
+          EOF
+
+      - name: Set Android versionCode and versionName
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          VNAME="${INPUT_VERSION_NAME:-1.5.${RUN_NUM}}"
+          VCODE="${INPUT_VERSION_CODE:-${RUN_NUM}}"
+          echo "VERSION_NAME=$VNAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VCODE" >> "$GITHUB_ENV"
+          sed -i "s/versionCode [0-9]\+/versionCode ${VCODE}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${VNAME}\"/" android/app/build.gradle
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KS_PATH="$PWD/android/app/release.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            echo "KS_PASS=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=release-secret" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore "$KS_PATH" \
+              -storetype PKCS12 \
+              -alias octapool \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass octapool-build -keypass octapool-build \
+              -dname "CN=OctaPool, OU=Games, O=MrWengKB, C=AU"
+            echo "KS_PASS=octapool-build" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=octapool" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=octapool-build" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+          fi
+          echo "KS_PATH=$KS_PATH" >> "$GITHUB_ENV"
+
+      - name: Build signed APK and AAB
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file="$KS_PATH" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEY_PASS"
+
+      - name: Collect separate APK and AAB files
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/OctaPool.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab dist/OctaPool.aab
+          ls -lh dist/
+
+      - name: Upload APK artifact (separate)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OctaPool-APK
+          path: dist/OctaPool.apk
+          if-no-files-found: error
+
+      - name: Upload AAB artifact (separate)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OctaPool-AAB
+          path: dist/OctaPool.aab
+          if-no-files-found: error
+
+      - name: Publish raw unzipped APK and AAB to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "OctaPool Android (v${{ env.VERSION_NAME }})"
+          body: |
+            Automated Android build for **OctaPool** (`v${{ env.VERSION_NAME }}`, build `${{ env.VERSION_CODE }}`).
+
+            - **APK** (`OctaPool.apk`): direct install on Android devices.
+            - **AAB** (`OctaPool.aab`): Android App Bundle for Google Play.
+            - Signing mode: `${{ env.SIGNING_MODE }}`
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/OctaPool.apk
+            dist/OctaPool.aab
