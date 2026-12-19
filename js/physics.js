@@ -40,7 +40,7 @@ function onBallHit(a, b, speed) {
 
 function onWallHit(b, speed, cx, cy) {
   const sh = S.shot;
-  if (sh && b === sh.striker && speed > 2) sh.wallHits++;
+  if (sh && b === sh.striker) sh.wallHits++;
   if (speed > 100 && S.impacts.length < 24) {
     S.impacts.push({
       x: cx, y: cy,
@@ -277,6 +277,21 @@ export function resolveTurn() {
   S.phase = 'ready';
   if (sh) {
     const pl = S.players[sh.player];
+    // No-contact penalty: striker touched no other ball, no wall, and no net
+    if (!sh.hitBall && sh.wallHits === 0 && sh.legalPots === 0 && sh.penalties === 0) {
+      const b = sh.striker;
+      const pen = typeof b.id === 'number' ? -Math.ceil(b.id / 2) : -4;
+      pl.score = Math.max(0, pl.score + pen);
+      pl.penalties++;
+      sh.penalties++;
+      S.floaters.push({
+        x: b.x, y: b.y - 18,
+        text: '−' + Math.abs(pen), sub: 'No contact',
+        color: '#ff6b6b', t: 0, life: 1.8,
+        rot: S.mode === 'face' && sh.player === 1 ? Math.PI : 0
+      });
+      snd('bad');
+    }
     if (sh.legalPots === 0 || sh.penalties > 0) pl.combo = 0;
   }
   if (S.respawn) respawnFouls();

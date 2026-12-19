@@ -29,7 +29,8 @@
 4. **Indirect Pot (Full Points):** Any target ball knocked into its matching net—or the striker ball after first making contact with at least one other ball (**striker rebound**)—scores the **full net number (`+N`)**.
 5. **Wall-First Shots Are Legal:** The striker ball may bounce off one or more wooden walls before hitting another ball or dropping into a matching net.
 6. **Only Illegal Pot (Wrong Net):** The **only** illegal pot is any ball entering a **mismatched net** (wrong number, `O` into an even net, or `E` into an odd net). It incurs the wrong-net penalty (`−⌈M/2⌉`) and resets the player's combo.
-7. **Final Ball:** With no special wall-bounce requirement, the final remaining ball can simply be potted directly into its matching net for **`+⌈N/2⌉`** (plus any active combo bonus).
+7. **No-Contact Penalty:** If the striker ball comes to rest without touching any other ball, any wall, or any net, the player incurs a penalty of **half the striker ball's number, rounded up (`−⌈N/2⌉`)**, or **`−4`** for **`O`** and **`E`** balls (and combo resets).
+8. **Final Ball:** With no special wall-bounce requirement, the final remaining ball can simply be potted directly into its matching net for **`+⌈N/2⌉`** (plus any active combo bonus).
 
 ### Combo System
 * Scoring consecutively without a dry shot (miss) or wrong-net foul builds an **N-combo**.
@@ -59,6 +60,8 @@
 | **Wrong Net (1–8)** | Ball `N` enters Net `M` (where `M ≠ N`) | **− ⌈ M / 2 ⌉** | Ball 3 in Net 5 → −⌈2.5⌉ = **−3** (resets combo) |
 | **Wrong Net (O)** | Ball `O` enters Even Net `M` | **− ⌈ M / 2 ⌉** | Ball O in Net 4 → −⌈2.0⌉ = **−2** (resets combo) |
 | **Wrong Net (E)** | Ball `E` enters Odd Net `M` | **− ⌈ M / 2 ⌉** | Ball E in Net 7 → −⌈3.5⌉ = **−4** (resets combo) |
+| **No-Contact Shot (1–8)** | Striker `N` touches no ball, wall, or net | **− ⌈ N / 2 ⌉** | Shoot Ball 5, touches nothing → **−3** (resets combo) |
+| **No-Contact Shot (O / E)** | Striker `O` or `E` touches no ball, wall, or net | **− 4** | Shoot Ball O, touches nothing → **−4** (resets combo) |
 
 * **Score Floor:** Score is clamped at **`0`** minimum (`score = Math.max(0, score + delta)`). No negative scores.
 * **Theoretical Maximum Score:** `51` base (`1+2+3+4+5+6+7+8 + 7(O) + 8(E)`) + `45` combo bonus (`0+1+2+3+4+5+6+7+8+9` for a 10-combo) = **`96`** points.

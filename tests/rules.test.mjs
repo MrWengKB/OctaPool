@@ -135,10 +135,12 @@ test('combo resets on dry shot (miss) and carries over on consecutive scoring sh
   resolveTurn();
   assert.equal(S.players[0].combo, 1);
 
-  // Shot 2: miss (no pots) => combo resets to 0
+  // Shot 2: dry miss that touches a wall (no pots, no no-contact foul) => combo resets to 0
   shoot(b2, 10, 0);
+  S.shot.wallHits = 1;
   resolveTurn();
   assert.equal(S.players[0].combo, 0);
+  assert.equal(S.players[0].score, 1);
 
   // Shot 3: direct pot 4 into net 4 => +2 (+0 bonus since combo reset) => total 3
   shoot(b4, 100, 0);
@@ -146,6 +148,52 @@ test('combo resets on dry shot (miss) and carries over on consecutive scoring sh
   resolveTurn();
   assert.equal(S.players[0].score, 3);
   assert.equal(S.players[0].combo, 1);
+});
+
+test('no-contact penalty deducts ceil(N/2) for numbered balls and -4 for O/E', () => {
+  const b5 = mkBall(5, 0, 0);
+  const b4 = mkBall(4, 100, 0);
+  const bO = mkBall('O', -100, 0);
+  const bE = mkBall('E', 0, 100);
+  resetGame({ balls: [b5, b4, bO, bE] });
+  S.players[0].score = 20;
+
+  // Ball 5 touches nothing => -ceil(5/2) = -3 (score 17)
+  shoot(b5, 10, 0);
+  resolveTurn();
+  assert.equal(S.players[0].score, 17);
+  assert.equal(S.players[0].penalties, 1);
+
+  // Ball 4 touches nothing => -ceil(4/2) = -2 (score 15)
+  shoot(b4, 10, 0);
+  resolveTurn();
+  assert.equal(S.players[0].score, 15);
+  assert.equal(S.players[0].penalties, 2);
+
+  // Ball O touches nothing => -4 (score 11)
+  shoot(bO, 10, 0);
+  resolveTurn();
+  assert.equal(S.players[0].score, 11);
+  assert.equal(S.players[0].penalties, 3);
+
+  // Ball E touches nothing => -4 (score 7)
+  shoot(bE, 10, 0);
+  resolveTurn();
+  assert.equal(S.players[0].score, 7);
+  assert.equal(S.players[0].penalties, 4);
+
+  // Touching a wall or another ball avoids the no-contact penalty
+  shoot(b5, 10, 0);
+  S.shot.wallHits = 1;
+  resolveTurn();
+  assert.equal(S.players[0].score, 7);
+  assert.equal(S.players[0].penalties, 4);
+
+  shoot(b5, 10, 0);
+  S.shot.hitBall = true;
+  resolveTurn();
+  assert.equal(S.players[0].score, 7);
+  assert.equal(S.players[0].penalties, 4);
 });
 
 test('two-player turn switching: keep turn on clean pot, switch on miss or wrong-net foul', () => {

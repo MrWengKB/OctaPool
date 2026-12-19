@@ -25,6 +25,7 @@ There is no cue ball. Shoot **any** ball on the table—pot it directly into its
 2. **Direct pot (half points):** shooting the striker directly into its matching net (without hitting another ball) is legal and scores **+⌈N/2⌉** (half the net number, rounded up).
 3. **Indirect pot (full points):** any ball knocked in by another ball—or the striker itself after bouncing off another ball (**striker rebound**)—scores the full **+N** when it enters a matching net.
 4. **Only illegal pot — wrong net:** potting any ball into a mismatched net **M** incurs a **−⌈M/2⌉** penalty and resets your combo.
+5. **No-contact penalty:** if the striker stops without touching any other ball, wall, or net, you lose **−⌈N/2⌉** (half the striker's number, rounded up), or **−4** for **O** / **E**.
 
 ### Scoring & Combos
 | Event | Score |
@@ -35,6 +36,7 @@ There is no cue ball. Shoot **any** ball on the table—pot it directly into its
 | Direct pot into matching net **N** (1–8, O, or E) | **+⌈N/2⌉** |
 | **N-combo** (Nth consecutive legal pot) | **+(N−1)** bonus (2nd +1, 3rd +2, 4th +3…) |
 | Wrong net **M** (only illegal pot) | **−⌈M/2⌉** (resets combo) |
+| No-contact shot (touches no ball, wall, or net) | **−⌈N/2⌉** (or **−4** for **O** / **E**, resets combo) |
 
 - Missing a shot (no legal pot) or committing a wrong-net foul resets your combo to **0**.
 - The score never goes below **0**.
