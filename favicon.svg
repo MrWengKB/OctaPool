@@ -1,15 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="wood" cx="42%" cy="38%" r="65%">
-      <stop offset="0%" stop-color="#da9d5e"/>
-      <stop offset="55%" stop-color="#c07e42"/>
-      <stop offset="100%" stop-color="#8b4f20"/>
+    <clipPath id="octClip">
+      <polygon points="31.2,4.6 68.8,4.6 95.4,31.2 95.4,68.8 68.8,95.4 31.2,95.4 4.6,68.8 4.6,31.2"/>
+    </clipPath>
+    <radialGradient id="wood" cx="42%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#d7995b"/>
+      <stop offset="52%" stop-color="#c07e42"/>
+      <stop offset="100%" stop-color="#965a28"/>
     </radialGradient>
-    <linearGradient id="rail" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#6e391b"/>
-      <stop offset="50%" stop-color="#5a2c14"/>
-      <stop offset="100%" stop-color="#3b1b0a"/>
-    </linearGradient>
     <radialGradient id="ball" cx="34%" cy="30%" r="68%">
       <stop offset="0%" stop-color="#56555e"/>
       <stop offset="42%" stop-color="#1c1b1d"/>
@@ -25,32 +23,44 @@
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="bshad" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#140702" stop-opacity="0.6"/>
-      <stop offset="65%" stop-color="#140702" stop-opacity="0.22"/>
+      <stop offset="0%" stop-color="#140702" stop-opacity="0.58"/>
+      <stop offset="65%" stop-color="#140702" stop-opacity="0.2"/>
       <stop offset="100%" stop-color="#140702" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
-  <!-- Simple walnut octagon frame -->
+  <!-- Simple wooden octagon surface (clipped grain, no heavy outline) -->
+  <g clip-path="url(#octClip)">
+    <rect x="0" y="0" width="100" height="100" fill="url(#wood)"/>
+    <g fill="none" stroke="#5c280a" stroke-opacity="0.22" stroke-width="1.1">
+      <path d="M0,12 Q28,9 54,13 T100,11"/>
+      <path d="M0,21 Q32,24 62,19 T100,22"/>
+      <path d="M0,31 Q25,28 58,32 T100,29"/>
+      <path d="M0,41 Q35,44 66,40 T100,42"/>
+      <path d="M0,52 Q26,49 55,53 T100,50"/>
+      <path d="M0,62 Q34,65 64,61 T100,63"/>
+      <path d="M0,72 Q24,69 52,73 T100,71"/>
+      <path d="M0,82 Q36,85 68,81 T100,83"/>
+      <path d="M0,91 Q28,89 56,92 T100,90"/>
+    </g>
+    <g fill="#5c280a" fill-opacity="0.06">
+      <rect x="0" y="15" width="100" height="7"/>
+      <rect x="0" y="38" width="100" height="9"/>
+      <rect x="0" y="67" width="100" height="8"/>
+    </g>
+  </g>
   <polygon points="31.2,4.6 68.8,4.6 95.4,31.2 95.4,68.8 68.8,95.4 31.2,95.4 4.6,68.8 4.6,31.2"
-           fill="url(#rail)" stroke="#d9b078" stroke-opacity="0.45" stroke-width="1.8" stroke-linejoin="round"/>
-
-  <!-- Clean honey-walnut wooden surface -->
-  <polygon points="35.1,14 64.9,14 86,35.1 86,64.9 64.9,86 35.1,86 14,64.9 14,35.1"
-           fill="url(#wood)" stroke="#2a1205" stroke-width="2.6" stroke-linejoin="round"/>
-  <polygon points="35.1,14 64.9,14 86,35.1 86,64.9 64.9,86 35.1,86 14,64.9 14,35.1"
-           fill="none" stroke="#cf9354" stroke-width="1.2" stroke-linejoin="round"/>
+           fill="none" stroke="#e4b57a" stroke-opacity="0.38" stroke-width="1.2" stroke-linejoin="round"/>
 
   <!-- 8-ball drop shadow -->
-  <circle cx="52.5" cy="54.5" r="29.5" fill="url(#bshad)"/>
+  <circle cx="52.5" cy="54.5" r="30.5" fill="url(#bshad)"/>
 
   <!-- Glossy 8-ball -->
-  <circle cx="50" cy="50" r="27" fill="url(#ball)"/>
-  <circle cx="50" cy="50" r="27" fill="url(#bounce)"/>
-  <circle cx="50" cy="50" r="13.5" fill="#fffdf7"/>
+  <circle cx="50" cy="50" r="28" fill="url(#ball)"/>
+  <circle cx="50" cy="50" r="28" fill="url(#bounce)"/>
+  <circle cx="50" cy="50" r="14" fill="#fffdf7"/>
   <text x="50" y="51.2" text-anchor="middle" dominant-baseline="central"
         font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-        font-size="20.5" font-weight="800" fill="#141210">8</text>
-  <circle cx="50" cy="50" r="27" fill="url(#spec)"/>
-  <circle cx="50" cy="50" r="26.6" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="0.8"/>
+        font-size="21.5" font-weight="800" fill="#141210">8</text>
+  <circle cx="50" cy="50" r="28" fill="url(#spec)"/>
 </svg>
