@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="wood" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#d89b5c"/>
+      <stop offset="55%" stop-color="#c07e42"/>
+      <stop offset="100%" stop-color="#8b4f20"/>
+    </radialGradient>
+    <linearGradient id="rail" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6e391b"/>
+      <stop offset="50%" stop-color="#5a2c14"/>
+      <stop offset="100%" stop-color="#3b1b0a"/>
+    </linearGradient>
+    <radialGradient id="ball" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#53525a"/>
+      <stop offset="42%" stop-color="#1c1b1d"/>
+      <stop offset="100%" stop-color="#0b0a0c"/>
+    </radialGradient>
+    <radialGradient id="bounce" cx="74%" cy="76%" r="48%">
+      <stop offset="0%" stop-color="#ffc684" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffc684" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spec" cx="32%" cy="28%" r="32%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bshad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#140702" stop-opacity="0.6"/>
+      <stop offset="65%" stop-color="#140702" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#140702" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer walnut octagon rail -->
+  <polygon points="31.6,5.7 68.4,5.7 94.3,31.6 94.3,68.4 68.4,94.3 31.6,94.3 5.7,68.4 5.7,31.6"
+           fill="url(#rail)" stroke="#d9b078" stroke-opacity="0.45" stroke-width="1.8" stroke-linejoin="round"/>
+
+  <!-- Honey-walnut playing surface + sculpted cushion lip -->
+  <polygon points="35.5,14.9 64.5,14.9 85.1,35.5 85.1,64.5 64.5,85.1 35.5,85.1 14.9,64.5 14.9,35.5"
+           fill="url(#wood)" stroke="#240f04" stroke-width="3.2" stroke-linejoin="round"/>
+  <polygon points="35.5,14.9 64.5,14.9 85.1,35.5 85.1,64.5 64.5,85.1 35.5,85.1 14.9,64.5 14.9,35.5"
+           fill="none" stroke="#cf9354" stroke-width="1.3" stroke-linejoin="round"/>
+
+  <!-- 8 corner pockets with subtle brass rims -->
+  <g fill="#0c0502" stroke="#d9ae62" stroke-width="1.2">
+    <circle cx="35.5" cy="14.9" r="4.2"/>
+    <circle cx="64.5" cy="14.9" r="4.2"/>
+    <circle cx="85.1" cy="35.5" r="4.2"/>
+    <circle cx="85.1" cy="64.5" r="4.2"/>
+    <circle cx="64.5" cy="85.1" r="4.2"/>
+    <circle cx="35.5" cy="85.1" r="4.2"/>
+    <circle cx="14.9" cy="64.5" r="4.2"/>
+    <circle cx="14.9" cy="35.5" r="4.2"/>
+  </g>
+
+  <!-- 8-ball drop shadow -->
+  <circle cx="52.5" cy="54" r="27" fill="url(#bshad)"/>
+
+  <!-- Number 8 phenolic-resin ball -->
+  <circle cx="50" cy="50" r="24.5" fill="url(#ball)"/>
+  <circle cx="50" cy="50" r="24.5" fill="url(#bounce)"/>
+  <circle cx="50" cy="50" r="12.2" fill="#fffdf7"/>
+  <text x="50" y="51.2" text-anchor="middle" dominant-baseline="central"
+        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        font-size="18.5" font-weight="800" fill="#141210">8</text>
+  <circle cx="50" cy="50" r="24.5" fill="url(#spec)"/>
+  <circle cx="50" cy="50" r="24.2" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="0.8"/>
+</svg>
