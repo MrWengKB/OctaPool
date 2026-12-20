@@ -95,7 +95,7 @@ jobs:
           })();
           EOF
 
-      - name: Set Android versionCode and versionName
+      - name: Set Android versionCode, versionName, and minSdkVersion (24)
         env:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
@@ -107,6 +107,8 @@ jobs:
           echo "VERSION_CODE=$VCODE" >> "$GITHUB_ENV"
           sed -i "s/versionCode [0-9]\+/versionCode ${VCODE}/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"${VNAME}\"/" android/app/build.gradle
+          sed -i "s/minSdkVersion = [0-9]\+/minSdkVersion = 24/" android/variables.gradle
+          grep -n "minSdkVersion" android/variables.gradle android/app/build.gradle
 
       - name: Prepare signing keystore
         env:
