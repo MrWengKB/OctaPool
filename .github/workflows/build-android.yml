@@ -95,7 +95,7 @@ jobs:
           })();
           EOF
 
-      - name: Set Android versionCode, versionName, and minSdkVersion (24)
+      - name: Set Android versionCode, versionName, and SDK versions (min 24, compile/target 36)
         env:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
@@ -108,7 +108,9 @@ jobs:
           sed -i "s/versionCode [0-9]\+/versionCode ${VCODE}/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"${VNAME}\"/" android/app/build.gradle
           sed -i "s/minSdkVersion = [0-9]\+/minSdkVersion = 24/" android/variables.gradle
-          grep -n "minSdkVersion" android/variables.gradle android/app/build.gradle
+          sed -i "s/compileSdkVersion = [0-9]\+/compileSdkVersion = 36/" android/variables.gradle
+          sed -i "s/targetSdkVersion = [0-9]\+/targetSdkVersion = 36/" android/variables.gradle
+          grep -n "SdkVersion" android/variables.gradle android/app/build.gradle
 
       - name: Prepare signing keystore
         env:
